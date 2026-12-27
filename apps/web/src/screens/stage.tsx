@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { INTRO, money, ROLE_NAMES, TEAM_IDS, type PlayerInfo, type TeamId, type View } from '@auction/engine'
+import { toTop, useKept } from '../lib/keep.ts'
 import { sound } from '../lib/sound.ts'
 import { Btn, Crest, Dialog, roleClass, roleLabel, rolesText, secondary, useAct, useSession } from '../ui/ui.tsx'
 import { Commentary, CommentaryToggle } from '../ui/commentary.tsx'
+import { Finale } from '../ui/finale.tsx'
 import { Credit, Portrait, usePhoto } from '../ui/portrait.tsx'
 import { band, rim, Wash } from '../ui/wash.tsx'
 import { HostPanel } from './host.tsx'
 import { Nominate, Prep } from './accel.tsx'
-import { Invites } from './lobby.tsx'
+import { Invites, TeamDetails } from './lobby.tsx'
 import { ViewAuction } from './share.tsx'
 
 const C = 2 * Math.PI * 52
@@ -53,12 +55,11 @@ export function Announcer() {
 const Tick = ({ sold }: { sold?: boolean }) => <svg viewBox="0 0 80 80" className="mark" aria-hidden="true"><circle cx="40" cy="40" r="35" pathLength="1" />{sold ? <path d="M23 41l12 12 23-26" pathLength="1" /> : <><path d="M26 26l28 28" pathLength="1" /><path d="M54 26 26 54" pathLength="1" /></>}</svg>
 function Result({ last, p }: { last: NonNullable<View['last']>; p: PlayerInfo }) {
   const { snap } = useSession(), sold = last.outcome === 'SOLD', f = last.team ? snap.teams[last.team] : null
-  const bits = useMemo(() => Array.from({ length: 42 }, (_, i) => ({ x: (i * 73) % 100, d: (i * 37) % 60 / 100, r: (i * 97) % 360, s: 0.7 + ((i * 31) % 60) / 60 })), [])
   // On small screens part of the card can be off the page, so it is brought into view for the announcement.
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { const r = box.current!.getBoundingClientRect(), top = (document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0) + 8, by = Math.min(r.bottom + 10 - innerHeight, r.top - top); if (by > 0 && r.top < innerHeight) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [])
   return <div ref={box} className={`verdict ${sold ? 'sold' : 'unsold'}`} style={band(f?.color ?? '#ef4b4b', last.team)}>
-    {sold && <div className="confetti" aria-hidden="true">{bits.map((b, i) => <i key={i} style={{ left: b.x + '%', animationDelay: b.d + 's', '--r': b.r + 'deg', background: i % 3 === 0 ? '#e8b949' : i % 3 === 1 ? f!.color : '#eef3ff', scale: b.s } as React.CSSProperties} />)}</div>}
+    <Finale sold={sold} color={f?.color ?? '#ecbd52'} />
     {sold && f ? <div className="verdict-in" style={{ '--name': p.name.length, '--team': f.name.length } as React.CSSProperties}>
       <div className="v-top"><Tick sold /><strong className="stamp">SOLD</strong><span className="v-name">{p.name}</span>{last.manual && <span className="muted">Host decision</span>}</div>
       <div className="v-to" data-kit={last.team!}><b className="v-team">{f.name}</b><span className="v-kit"><Crest grand id={last.team!} team={f} size={300} /></span><b className="v-price">{money(last.price)}</b></div></div>
@@ -90,17 +91,17 @@ export function LotCard() {
 }
 
 /** Who is in, leading or out on this player, and every bid and pass as it happens. The same for everyone in the room. */
-export function LiveAction({ show }: { show: (t: TeamId) => void }) {
-  const { snap } = useSession(), { lot, log, teams, core } = snap.view
+export function LiveAction() {
+  const { snap } = useSession(), { lot, log, teams, core } = snap.view, [see, setSee] = useKept<TeamId | null>('chip', null)
   if (!lot) return null
   const p = snap.info[lot.pid]!, acts = log.filter(l => l.lot === lot.no).reverse()
   const st = (id: TeamId): [string, string] => { const t = teams[id]; return lot.leader === id ? ['lead', core.phase === 'open' ? 'Leading' : 'Highest bid'] : lot.passed.includes(id) ? ['passed', 'Passed'] : t.controller === 'none' ? ['off', 'Not bidding'] : t.slots <= 0 || (p.overseas && t.overseas <= 0) || core.next > t.purse ? ['off', 'Cannot bid'] : ['in', 'In'] }
-  return <section className="action" aria-label="Live action"><h2>Live action: {p.name}</h2><ul className="chips">{TEAM_IDS.map(id => { const [c, l] = st(id); return <li key={id} data-kit={id} className={c} style={{ '--t': snap.teams[id].color } as React.CSSProperties}><button className="plaque" title="Show squad" onClick={() => show(id)}><Crest id={id} team={snap.teams[id]} size={34} /><span><b>{id}</b> <small>{l}</small></span></button></li> })}</ul>
+  return <section className="action" aria-label="Live action"><h2>Live action: {p.name}</h2><ul className="chips">{TEAM_IDS.map(id => { const [c, l] = st(id); return <Fragment key={id}><li data-kit={id} className={c} style={{ '--t': snap.teams[id].color } as React.CSSProperties}><button className="plaque" title="Show squad" aria-expanded={see === id} aria-controls={`about-${id}`} onClick={() => setSee(see === id ? null : id)}><Crest id={id} team={snap.teams[id]} size={34} /><span><b>{id}</b> <small>{l}</small></span></button></li>{see === id && <li className="about"><TeamDetails id={id} /></li>}</Fragment> })}</ul>
     <ol tabIndex={0} aria-label="Bids and passes on this player">{acts.map(l => <li key={l.n} className={'a-' + l.kind}><Crest id={l.team!} team={snap.teams[l.team!]} size={22} /><span>{l.text}</span></li>)}{!acts.length && <li className="muted">No bids or passes yet.</li>}</ol></section>
 }
 
-export function Scoreboard({ open, setOpen }: { open: TeamId | null; setOpen: (t: TeamId | null) => void }) {
-  const { snap } = useSession(), v = snap.view, order = [...TEAM_IDS].sort((a, b) => Number(b === snap.me.team) - Number(a === snap.me.team)), live = v.core.phase === 'open'
+export function Scoreboard() {
+  const { snap } = useSession(), [open, setOpen] = useKept<TeamId | null>('team', null), v = snap.view, order = [...TEAM_IDS].sort((a, b) => Number(b === snap.me.team) - Number(a === snap.me.team)), live = v.core.phase === 'open'
   return <section className="board" aria-label="Franchises"><header><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg><h2 className="foil">Franchises</h2></header><ul>{order.map(id => {
     const t = v.teams[id], f = snap.teams[id], on = open === id, lead = live && v.lot?.leader === id, out = live && !!v.lot?.passed.includes(id)
     return <li key={id} id={`team-${id}`} data-kit={id} className={lead ? 'lead' : out ? 'out' : ''} style={{ '--t': f.color } as React.CSSProperties}><button className="plaque" aria-expanded={on} onClick={() => setOpen(on ? null : id)}><Crest grand id={id} team={f} size={82} />
@@ -108,17 +109,16 @@ export function Scoreboard({ open, setOpen }: { open: TeamId | null; setOpen: (t
       {on && <div className="signs">{t.signings.length ? <ul className="plain">{t.signings.map(g => <li key={g.pid}><span>{snap.info[g.pid]!.name}</span><b>{money(g.price)}</b></li>)}</ul> : <p className="muted">No signings yet.</p>}{t.gaps.length > 0 && <p className="muted">All gaps: {t.gaps.map(g => ROLE_NAMES[g].toLowerCase()).join(', ')}</p>}</div>}</li> })}</ul></section>
 }
 export function Log() {
-  const { snap } = useSession(), { log } = snap.view, watch = snap.me.spectator, [f, setF] = useState('all'), show = log.filter(l => watch && (l.kind === 'host' || l.kind === 'ai') ? false : f === 'all' || (f === 'ai' ? l.kind === 'ai' || l.kind === 'pass' || (l.kind === 'bid' && /\. /.test(l.text)) : f === 'res' ? l.kind === 'sold' || l.kind === 'unsold' : l.kind === 'host'))
+  const { snap } = useSession(), { log } = snap.view, watch = snap.me.spectator, [f, setF] = useKept('log', 'all'), show = log.filter(l => watch && (l.kind === 'host' || l.kind === 'ai') ? false : f === 'all' || (f === 'ai' ? l.kind === 'ai' || l.kind === 'pass' || (l.kind === 'bid' && /\. /.test(l.text)) : f === 'res' ? l.kind === 'sold' || l.kind === 'unsold' : l.kind === 'host'))
   return <section className="log" aria-label="Activity"><header><h2>Activity</h2><label><span className="sr">Show</span><select value={f} onChange={e => setF(e.target.value)}><option value="all">Everything</option>{!watch && <option value="ai">AI reasoning</option>}<option value="res">Results</option>{!watch && <option value="host">Host actions</option>}</select></label></header><ol tabIndex={0} aria-label="Activity entries">{show.slice(-60).reverse().map(l => <li key={l.n} className={l.kind}>{l.text}</li>)}</ol></section>
 }
 
 export function Stage({ leave, preview }: { leave: () => void; preview?: () => void }) {
-  const { snap } = useSession(), { act } = useAct(), v = snap.view, [snd, setSnd] = useState(sound.on), [dlg, setDlg] = useState<'' | 'nom' | 'room'>(''), host = snap.me.host, [team, setTeam] = useState<TeamId | null>(null)
-  const showTeam = (t: TeamId) => { setTeam(t); requestAnimationFrame(() => document.getElementById(`team-${t}`)?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })) }
+  const { snap } = useSession(), { act } = useAct(), v = snap.view, [snd, setSnd] = useState(sound.on), [dlg, setDlg] = useKept<'' | 'nom' | 'room'>('stage', ''), host = snap.me.host
   const go = useRef(() => {}); go.current = () => { const { lot, core, teams } = v, me = snap.me.team; if (me && lot && core.phase === 'open' && !core.intro && !core.paused && lot.leader !== me && !lot.passed.includes(me) && core.next <= teams[me].purse) void act({ t: 'bid', lot: lot.no, price: core.next }) }
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key.toLowerCase() !== 'b' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input,select,textarea')) return; e.preventDefault(); go.current() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [])
   useEffect(() => { if (v.last && v.config.speed === 1) (v.last.outcome === 'SOLD' ? sound.sold() : sound.unsold()) }, [v.last?.lot, v.last?.outcome])
-  useEffect(() => { scrollTo(0, 0) }, [v.core.phase === 'prep'])
+  useEffect(() => { toTop() }, [v.core.phase === 'prep'])
   const left = Object.values(v.players).filter(p => p.status === 'pending' || p.status === 'skipped').length
   return <><Announcer /><Wash />
     <div className="bar2 stage-bar"><Btn kind="quiet" onClick={leave}>Leave</Btn><span className="grow muted where">{v.core.phase === 'prep' ? 'Acceleration round preparation' : v.accel.stage === 'live' ? `Acceleration round, ${v.accel.list.length} players` : `Set ${v.core.set}, ${left} players to come`}</span>
@@ -126,7 +126,7 @@ export function Stage({ leave, preview }: { leave: () => void; preview?: () => v
       {host && v.core.phase !== 'prep' && <Btn onClick={() => void act({ t: v.core.paused ? 'resume' : 'pause' })}>{v.core.paused ? 'Resume' : 'Pause'}</Btn>}
       {snap.me.team && v.core.phase !== 'prep' && v.accel.stage !== 'live' && <Btn onClick={() => setDlg('nom')}>Nominate player</Btn>}{snap.room && <Btn onClick={() => setDlg('room')}>Room</Btn>}
       {!snap.me.spectator && <ViewAuction preview={preview} />}<CommentaryToggle /><Btn aria-pressed={snd} onClick={() => { sound.set(!snd); setSnd(!snd) }}>{snd ? 'Sound on' : 'Sound off'}</Btn></div>
-    <main id="main" className="stage"><div className="left"><Commentary />{v.core.phase === 'prep' ? <><Prep />{host && <HostPanel />}</> : <><LotCard />{host && <HostPanel />}<LiveAction show={showTeam} /></>}</div><aside><Scoreboard open={team} setOpen={setTeam} /><Log /></aside></main>
+    <main id="main" className="stage"><div className="left"><Commentary />{v.core.phase === 'prep' ? <><Prep />{host && <HostPanel />}</> : <><LotCard />{host && <HostPanel />}<LiveAction /></>}</div><aside><Scoreboard /><Log /></aside></main>
     {v.config.speed > 1 && <MiniToast />}
     {dlg === 'nom' && <Dialog wide title="Nominate for the acceleration round" onClose={() => setDlg('')}><Nominate /></Dialog>}{dlg === 'room' && <Dialog wide title="Room" onClose={() => setDlg('')}><Invites /></Dialog>}</>
 }

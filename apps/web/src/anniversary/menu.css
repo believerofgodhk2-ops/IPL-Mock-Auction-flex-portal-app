@@ -30,3 +30,9 @@
 .big20 b{font-size:clamp(84px,min(9.6vw,17vh),150px)}.big20 span{font-size:clamp(35px,min(4.08vw,7.2vh),64px)}
 main>.flags{margin-top:14px}
 @media(max-width:820px){.hero{padding-top:0}.hero>div:first-child{padding:16px 0 0;gap:8px}.hero>.hero-art{min-height:0}.hero .trophy,.props{height:clamp(150px,22vh,220px)}.big20 b{font-size:clamp(66px,20vw,130px)}.big20 span{font-size:clamp(28px,8.4vw,55px)}.hero p:not(.big20){font-size:16px}.hero p.fine{font-size:13px}}
+/* A team's details open in place, under the row of the team that was tapped. Later teams fill that row, so it leaves no gap. */
+.viewer .pick,.chips{grid-auto-flow:row dense}
+.brief.inline,.chips .about{grid-column:1/-1;min-width:0}
+.brief.inline{border:2px solid color-mix(in srgb,var(--t) 70%,#fff 10%);border-radius:12px;scroll-margin:calc(var(--head) + 12px) 0 90px;animation:unfold .28s cubic-bezier(.2,.8,.3,1)}
+@keyframes unfold{from{opacity:0;transform:translateY(-10px)}}
+.viewer .pickb[aria-expanded=true],.chips .plaque[aria-expanded=true]{box-shadow:0 0 0 2px #ffe6a6,0 0 22px #ecbd5280}

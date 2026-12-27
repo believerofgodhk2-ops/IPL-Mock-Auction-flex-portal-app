@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { money, TEAM_IDS, type Franchise, type PlayerInfo, type Records, type TeamId } from '@auction/engine'
 import { biggest, liveResults, squads, toCsv, toJson } from '@auction/engine/export'
 import { EMBED, saveFile } from '../lib/platform.ts'
+import { toTop, useKept } from '../lib/keep.ts'
 import { Btn, Crest, Dialog, roleLabel, useUi } from '../ui/ui.tsx'
 
 async function pdf(rec: Records, info: Record<string, PlayerInfo>, purses: Record<TeamId, number>) {
@@ -16,8 +17,8 @@ async function pdf(rec: Records, info: Record<string, PlayerInfo>, purses: Recor
   return d.output('blob')
 }
 export function Results({ load, info, teams, purses, again, home, watch }: { load: () => Promise<Records>; info: Record<string, PlayerInfo>; teams: Record<TeamId, Franchise>; purses: Record<TeamId, number>; again?: (seed: number) => void; home: () => void; watch?: boolean }) {
-  const ui = useUi(), [rec, setRec] = useState<Records>(), [err, setErr] = useState(''), [tab, setTab] = useState<'squads' | 'lots' | 'audit'>('squads'), [q, setQ] = useState(''), [flt, setFlt] = useState('all'), [open, setOpen] = useState(0), [copy, setCopy] = useState(''), [page, setPage] = useState(0)
-  useEffect(() => { scrollTo(0, 0); load().then(setRec, e => setErr((e as Error).message)) }, [])
+  const ui = useUi(), [rec, setRec] = useState<Records>(), [err, setErr] = useState(''), [tab, setTab] = useKept<'squads' | 'lots' | 'audit'>('tab', 'squads'), [q, setQ] = useKept('q', ''), [flt, setFlt] = useKept('flt', 'all'), [open, setOpen] = useKept('lot', 0), [copy, setCopy] = useState(''), [page, setPage] = useKept('page', 0)
+  useEffect(() => { toTop(); load().then(setRec, e => setErr((e as Error).message)) }, [])
   if (!rec) return <main id="main"><h1>Results</h1><p>{err || 'Loading the records.'}</p></main>
   const live = liveResults(rec), sold = live.filter(r => r.team), sq = squads(rec), stamp = new Date(rec.endedWall || Date.now()).toISOString().slice(0, 10), name = `ipl-2027-mock-auction-${stamp}`
   const out = async (k: 'csv' | 'json' | 'pdf') => { try { if (k === 'pdf') return await saveFile(name + '.pdf', await pdf(rec, info, purses)); const text = k === 'csv' ? toCsv(rec, info) : toJson(rec, info, purses); if (EMBED) setCopy(text); else await saveFile(`${name}.${k}`, new Blob([text], { type: k === 'csv' ? 'text/csv' : 'application/json' })) } catch (e) { ui.toast('Export failed: ' + (e as Error).message, 'bad') } }

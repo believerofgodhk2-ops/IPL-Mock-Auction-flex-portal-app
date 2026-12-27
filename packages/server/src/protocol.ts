@@ -7,7 +7,7 @@ export type ClientMsg =
   | { t: 'claim'; id: number; team: TeamId | null } | { t: 'assign'; id: number; person: string; team: TeamId | null }
   | { t: 'remove'; id: number; person: string } | { t: 'invite'; id: number; team: TeamId; renew?: boolean } | { t: 'records'; id: number } | { t: 'viewer'; id: number; renew?: boolean }
 /** What a host sharing a single-player auction sends. */
-export type ShareMsg = { t: 'full'; view: View } | { t: 'part'; p: Patch } | { t: 'clock'; clock: View['clock'] } | { t: 'records'; records: Records } | { t: 'ping'; c: number } | { t: 'stop' }
+export type ShareMsg = { t: 'full'; view: View; /** The host's clock. */ now?: number } | { t: 'part'; p: Patch } | { t: 'clock'; clock: View['clock'] } | { t: 'records'; records: Records } | { t: 'ping'; c: number } | { t: 'stop' }
 export type ServerMsg =
   | { t: 'init'; you: { id: string; role: Role; team: TeamId | null }; room: RoomInfo; view: View; /** Left out for viewers of the official pool, which the app already holds. */ pool: { players: PlayerInfo[]; sets: string[]; teams: Record<TeamId, Franchise> } | null; seq: number; now: number }
   | { t: 'patch'; p: Patch; now: number } | { t: 'clock'; clock: View['clock']; now: number } | { t: 'room'; room: RoomInfo; you: { id: string; role: Role; team: TeamId | null } }

@@ -14,7 +14,7 @@ export async function watchResults(code: string, token: string): Promise<Records
  * serve it to an audience of any size. It runs about a second behind.
  */
 export class PollWatch extends Far implements Session {
-  kind = 'remote' as const
+  kind = 'remote' as const; override lag = 1600
   pendingConn: 'connecting' | 'reconnecting' = 'connecting'; ended = ''; listeners: () => void = () => {}
   private dead = false; private last = ''; private fails = 0; private synced = false; private code: string; private token: string; private d: OfficialData
   constructor(code: string, token: string, d: OfficialData) { super(); this.code = code; this.token = token; this.d = d; void this.run() }

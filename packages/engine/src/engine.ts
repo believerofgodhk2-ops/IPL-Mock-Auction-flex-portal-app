@@ -2,6 +2,7 @@ import { briefing, decide, makeScout, needs, openPlans, targets, think, topGaps,
 import { cannotAfford, closingAt, hash01, money, nextRandom, requiredBid } from './rules.ts'
 import { ROLE_NAMES, TEAM_IDS, type Actor, type AiPlan, type AuctionState, type Config, type Controller, type Franchise, type Intent, type LogKind, type Outcome, type PlayerInfo, type Result, type RoleCode, type TeamId } from './types.ts'
 
+/** The shortest a result stays up. The auctioneer holds it longer when the call takes longer (caller.ts). */
 const RESULT_PAUSE = 6800
 /** The auctioneer introduces each player before bidding opens. Recordings are made to fit inside this. */
 export const INTRO = 4800

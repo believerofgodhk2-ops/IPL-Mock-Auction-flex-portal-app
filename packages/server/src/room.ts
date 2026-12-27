@@ -1,6 +1,9 @@
 import type { WebSocket } from 'ws'
 import { Auction, clean, clockOf, diff, makeView, recordsOf, TEAM_IDS, type OfficialData, type PlayerInfo, type PoolDef, type Result, type TeamId, type View } from '@auction/engine'
 import { setsOf } from '@auction/engine/import'
+import { Caller } from '@auction/engine/caller'
+import { shuffle, type Clips } from '@auction/engine/commentary'
+import recordings from '../../../apps/web/public/commentary/index.json' with { type: 'json' }
 import officialJson from '@auction/engine/official' with { type: 'json' }
 import type { ClientMsg, RoomInfo, ServerMsg } from './protocol.ts'
 import { Audience, pageOf, type Page } from './audience.ts'
@@ -12,12 +15,15 @@ export const poolDef = (custom: PlayerInfo[] | null): PoolDef => custom ? { play
 export interface Deps { store: Store; tokens: Tokens; publicUrl: string }
 const VIEWER = { id: 'viewer', role: 'spectator' as const, team: null }
 const now = () => performance.now()
+const CLIPS = recordings.clips as unknown as Clips
+shuffle(Date.now() % 1_000_000) // a different run of phrases each time
 
 export class Room {
   readonly code: string
   readonly auction: Auction
   private people: SavedPerson[]; private invites: SavedRoom['invites']
   private socks = new Map<string, WebSocket>(); private audience = new Audience({ init: () => ({ t: 'init', you: VIEWER, room: this.info(), view: { ...this.view, clock: clockOf(this.auction) }, pool: this.auction.s.config.pool === 'official' ? null : { ...this.auction.pool }, seq: 0, now: Date.now() }), counted: () => this.sendSeats() }); private final: { n: number; p: Page } | null = null
+  /** Speaks for the whole room, viewers included. */ private caller: Caller
   private view: View; private sig = ''; private last = now(); private lastClock = 0; private auditSaved: number; private pending: Result[] = []; private emptySince = 0
   idleSince = Date.now()
   private d: Deps
@@ -28,7 +34,7 @@ export class Room {
     this.auction.onResult = r => this.pending.push(r)
     this.auditSaved = recovered ? saved.state.audit.length : 0
     if (recovered) this.auction.pauseFor('The server restarted. The host can resume.')
-    this.view = makeView(this.auction); this.sig = this.signature()
+    this.caller = new Caller(this.auction, CLIPS); this.view = makeView(this.auction); this.caller.see(this.view, now()); this.sig = this.signature()
   }
   get mode() { return this.auction.s.config.mode }
   get connected() { return this.socks.size + this.audience.size }
@@ -161,20 +167,19 @@ export class Room {
   }
 
   // ---- loop ----
-  private advance() { const t = now(); this.auction.advance(Math.min(t - this.last, 60_000)); this.last = t }
+  private advance() { const t = now(); this.auction.advance(Math.min(t - this.last, 60_000)); this.last = t; this.caller.tick(t) }
   tick() {
     if (this.emptySince && Date.now() - this.emptySince > 30_000) { this.auction.pauseFor('Everyone left the room. The host can resume.'); this.emptySince = 0 }
     this.advance(); this.flush()
     const c = clockOf(this.auction)
     if (c.running && Date.now() - this.lastClock >= 1000) { this.lastClock = Date.now(); this.cast({ t: 'clock', clock: c, now: Date.now() }) }
   }
-  private signature() { const s = this.auction.s, x = s.accel; return [s.phase, s.paused, s.nav, s.seq, s.logN, s.audit.length, s.lot?.passed.length, x.stage, x.list.length, x.savedAt, s.config.seconds].join() }
+  private signature() { const s = this.auction.s, x = s.accel; return [s.phase, s.paused, s.nav, s.seq, s.logN, s.audit.length, s.lot?.passed.length, x.stage, x.list.length, x.savedAt, s.config.seconds, this.caller.last].join() }
   /** Broadcast what changed, then persist. Nothing is sent or written while only the clock moves. */
   private flush() {
     const sig = this.signature()
     if (sig === this.sig) return
-    this.sig = sig
-    const next = makeView(this.auction)
+    const next = makeView(this.auction); this.caller.see(next, now()); next.say = structuredClone(this.auction.s.say ?? []); this.sig = this.signature()
     const p = diff(this.view, next); if (p) { this.lastClock = Date.now(); this.cast({ t: 'patch', p, now: Date.now() }) }
     this.view = next; this.save()
   }

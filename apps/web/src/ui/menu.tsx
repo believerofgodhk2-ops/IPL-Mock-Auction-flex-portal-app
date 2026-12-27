@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { money, type OfficialData } from '@auction/engine'
+import { useKept } from '../lib/keep.ts'
 import { Btn, Dialog, roleLabel } from './ui.tsx'
 
 type Panel = 'players' | 'install' | ''
 /** The menu in the top bar. Its panels open over the page, so looking something up never leaves a running auction. */
 export function Menu({ d, live, go, install }: { d: OfficialData | undefined; live: boolean; go: (p: string) => void; install: (() => void) | null }) {
-  const [open, setOpen] = useState(false), [panel, setPanel] = useState<Panel>(''), box = useRef<HTMLElement>(null), btn = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false), [panel, setPanel] = useKept<Panel>('panel', ''), box = useRef<HTMLElement>(null), btn = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
     const out = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }, esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus() } }
@@ -40,7 +41,7 @@ function InstallGuide({ onClose, install }: { onClose: () => void; install: (() 
 }
 /** Set order first. Inside a set, players stay in the sequence of the IPL's document. */
 function PlayerList({ d, onClose }: { d: OfficialData; onClose: () => void }) {
-  const [q, setQ] = useState(''), find = q.trim().toLowerCase(), sets = d.sets.map((s, i) => ({ s, no: i + 1, list: d.players.filter(p => p.set === s && (!find || p.name.toLowerCase().includes(find) || s.toLowerCase() === find)) })).filter(x => x.list.length)
+  const [q, setQ] = useKept('find', ''), find = q.trim().toLowerCase(), sets = d.sets.map((s, i) => ({ s, no: i + 1, list: d.players.filter(p => p.set === s && (!find || p.name.toLowerCase().includes(find) || s.toLowerCase() === find)) })).filter(x => x.list.length)
   return <Dialog title="Player list" onClose={onClose} wide><div className="plist">
     <p>{d.players.length} players in {d.sets.length} sets, in the same order as the IPL's auction list.</p>
     <label>Find a player or set<input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Mayank Agarwal or BA1" /></label>

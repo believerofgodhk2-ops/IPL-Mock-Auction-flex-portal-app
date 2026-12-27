@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { useKept } from '../lib/keep.ts'
 import { money, requiredBid, TEAM_IDS, type Config, type TeamId } from '@auction/engine'
 import { Btn, Dialog, roleLabel, useAct, useSession } from '../ui/ui.tsx'
 import { pref } from '../lib/platform.ts'
 import { PurseEditor } from './lobby.tsx'
 
 export function HostPanel() {
-  const { snap } = useSession(), { act, busy } = useAct(), v = snap.view, [dlg, setDlg] = useState<'' | 'reset' | 'sold' | 'sets' | 'purse'>(''), open = v.core.phase === 'open', live = open || v.core.phase === 'result', accel = v.accel.stage === 'live', B = !!busy
+  const { snap } = useSession(), { act, busy } = useAct(), v = snap.view, [dlg, setDlg] = useKept<'' | 'reset' | 'sold' | 'sets' | 'purse'>('host', ''), open = v.core.phase === 'open', live = open || v.core.phase === 'result', accel = v.accel.stage === 'live', B = !!busy
   // Open by default, except on phones, where it would push the player and the Bid button off the screen.
   const [show, setShow] = useState(() => (pref.get('hostPanel') ?? (matchMedia('(max-width: 560px)').matches ? '0' : '1')) === '1'), flip = () => { pref.set('hostPanel', show ? '0' : '1'); setShow(!show) }
   return <section className="host" aria-label="Host controls"><header><h2>Host controls</h2><Btn kind="quiet" aria-expanded={show} aria-controls="host-groups" onClick={flip}>{show ? 'Hide' : 'Show'}<span className="chev" aria-hidden="true" /></Btn></header><div className="groups" id="host-groups" hidden={!show}>
