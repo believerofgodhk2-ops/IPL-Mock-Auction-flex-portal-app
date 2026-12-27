@@ -16,9 +16,11 @@ import './anniversary/kits.css'
 import './anniversary/live.css'
 import './anniversary/fit.css'
 import './anniversary/blend.css'
+import './anniversary/menu.css'
 import { installKits } from './ui/jersey.ts'
 import './anniversary/intro.js'
 import { Btn, SessionCtx, UiProvider, useUi } from './ui/ui.tsx'
+import { Menu } from './ui/menu.tsx'
 import { EMBED, load, pref } from './lib/platform.ts'
 import { loadOfficial, LocalSession, RemoteSession, type HistoryItem, type SavedLocal, type Session, type Snap } from './lib/session.ts'
 import { DataStatus, Home, joinRoom } from './screens/home.tsx'
@@ -93,7 +95,7 @@ function Shell() {
   return <><a className="skip" href="#main">Skip to content</a>
     <header className="top"><svg className="hl l" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><svg className="hl r" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><button className="brand" onClick={() => !live && go('/')} title="Go home"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#mark" /></svg><span><b>IPL 2027</b><i>Mock Auction</i></span></button>
       <div className="anniv"><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg><span><b className="foil">IPL <em>20th</em> Anniversary</b><small>Twenty seasons, 2008 to 2027</small></span></div>
-      <div className="status">{live && <span className="live">Live</span>}{!net && <span className="tag warn">Offline: single player only</span>}{inst && <Btn onClick={() => void inst.prompt()}>Install app</Btn>}</div></header>
+      <div className="status">{live && <span className="live">Live</span>}{!net && <span className="tag warn">Offline: single player only</span>}</div><Menu d={d} live={live} go={go} install={inst && (() => void inst.prompt())} /></header>
     {upd && <div className="offline update" role="status">A new version is ready. <Btn onClick={() => upd.postMessage('skip')}>Update now</Btn></div>}
     <Guard>{err ? <main id="main"><p className="bad">{err}</p></main> : !d ? <main id="main" className="hero"><h1>IPL 2027 Mock Auction</h1></main>
       : room ? <RoomGate key={room} d={d} code={room} query={query} go={go} /> : seen ? <WatchGate key={seen} d={d} code={seen} query={query} go={go} /> : shared ? <WatchGate key={shared} d={d} code={shared} go={go} /> : p === '/play' ? <Play d={d} state={state} go={go} /> : p === '/new/single' || p === '/new/host' ? <Setup key={path} d={d} kind={p === '/new/host' ? 'host' : 'single'} query={query} go={go} />

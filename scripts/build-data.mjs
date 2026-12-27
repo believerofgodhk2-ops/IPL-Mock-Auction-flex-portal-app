@@ -31,7 +31,9 @@ const players = csv('players.csv').map(r => {
   const notes = [r.team_2026 && `With ${r.team_2026} in 2026`, late && 'Late addition to the official list', r.status === 'A' && 'Associate nation player'].filter(Boolean).join('. ')
   return { id: 'p' + r.sr, sr: +r.sr, name: r.name, country: r.country, age: +r.age, role: r.role, roles, base, set: r.set, capped: r.status === 'C', overseas: r.country !== 'India', bats: r.bats, ...(r.bowls && { bowls: r.bowls }), est: e, ...(notes && { notes }), ...(late && { late: true }), ...(g && { goa: g.team }) }
 })
-players.sort((a, b) => setNo[a.set] - setNo[b.set] || a.sr - b.sr)
+// Set order first. The sort is stable, so inside a set players keep the row order of players.csv, which is the row order of the
+// IPL's PDF. The PDF is not in serial order (BA1 starts with Mayank Agarwal, serial 283), so never sort by `sr`.
+players.sort((a, b) => setNo[a.set] - setNo[b.set])
 const bad = players.filter(p => !setNo[p.set] || !p.base || !p.roles)
 if (bad.length) throw new Error('Bad rows: ' + bad.map(p => p.name))
 for (const n in goa) if (!players.some(p => p.name === n)) throw new Error('Result for unknown player ' + n)

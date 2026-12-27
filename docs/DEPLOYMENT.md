@@ -39,7 +39,7 @@ Back up with `sqlite3 auction.sqlite ".backup copy.sqlite"`.
 
 Installing needs HTTPS (or localhost).
 
-- Chrome or Edge: press **Install app** in the header.
+- Chrome or Edge: open **Menu**, then **Installation guide**, and press **Install app**, or use the install icon in the address bar.
 - iPhone or iPad: in Safari, Share, then Add to Home Screen.
 - Android: Install app, or the browser menu.
 

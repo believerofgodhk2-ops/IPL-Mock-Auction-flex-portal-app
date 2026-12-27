@@ -48,11 +48,8 @@ export function Home({ d, go }: { d: OfficialData; go: (p: string, s?: unknown) 
   const pools = (note: string) => <article className="wide poolpick"><h3>Player pools</h3><p>{note}</p><div className="pools" role="group" aria-label="Player pools">
     {([['official', 'Official Player Pool', `${d.players.length} players in ${d.sets.length} sets, in the order the IPL published them, including the late additions.`], ['custom', 'Custom Player Pool', 'Only the players in your own Excel or CSV file. You upload it on the next screen.']] as const).map(([id, name, text]) => <button key={id} className="pickb poolb" aria-pressed={pool === id} onClick={() => setPool(id)}><i className="dot" aria-hidden="true" /><span><b>{name}</b><small>{text}</small></span></button>)}</div></article>
   return <main id="main">
-    <section className="hero"><div><p className="big20"><b className="foil">20th</b><span className="foil">Anniversary</span></p><h1>IPL 2027 Mock Auction</h1><p>Take a franchise into the auction room. {d.players.length} players, ten purses, thirty seconds on the clock after every bid.</p>
-      {cur && <div className="row"><Btn kind="gold" onClick={() => go('/play', cur)}>Resume your auction</Btn></div>}
-      <p className="fine disclaimer">Unofficial fan project. Not connected with the BCCI, the IPL or any franchise.</p></div><Hero /></section>
-    <nav className="flags" aria-label="The ten franchises"><ul>{TEAM_IDS.map(id => <li key={id} data-kit={id} style={{ '--t': d.teams[id].color } as React.CSSProperties}><a href={`#fr-${id}`}><Crest id={id} team={d.teams[id]} size={84} /><span>{d.teams[id].name}</span></a></li>)}</ul></nav>
-    <DataStatus d={d} />
+    <section className="lead-in"><h1>IPL 2027 Mock Auction</h1><p>Choose how you want to play.</p>
+      {cur && <Btn kind="gold" onClick={() => go('/play', cur)}>Resume your auction</Btn>}</section>
     <section className="modes" id="modes" aria-label="Ways to play">
       {card('single', 'Single player', 'You run one franchise, or just the hammer. The AI scouts, budgets and bids for the rest. Works offline.', <>{pools('Choose who goes under the hammer.')}<article className="wide"><h3>Choose your franchise</h3><TeamChoice d={d} onPick={t => go(`/new/single?team=${t ?? 'none'}${q && '&' + q}`)} /></article></>)}
       {card('multi', 'Multiplayer', 'Play live with friends, each running a franchise.', <>{pools('Choose who goes under the hammer in the room you host.')}
@@ -60,8 +57,12 @@ export function Home({ d, go }: { d: OfficialData; go: (p: string, s?: unknown) 
         <article><h3>Join a room</h3><p>Enter the six-character code from your host, or open the team link they sent you.</p><CodeForm label="Join" go={go} /></article></>)}
       {card('watch', 'Spectate', 'Follow a live room without bidding.', <article><h3>Watch a room</h3><p>Enter a room code or paste a viewer link. You can look at every team, but not take one.</p><CodeForm label="Watch" spectator go={go} />{!CARRIER && <p className="fine">Needs the deployed app and its server. In single player, the View Auction button can still show the spectator view on this screen.</p>}</article>)}
     </section>
-    <section><h2>Franchises on auction morning</h2><div className="frs">{TEAM_IDS.map(id => <FranchiseCard key={id} d={d} id={id} />)}</div></section>
+    <section className="hero"><div><p className="big20"><b className="foil">20th</b><span className="foil">Anniversary</span></p><p>Take a franchise into the auction room. {d.players.length} players, ten purses, thirty seconds on the clock after every bid.</p>
+      <p className="fine disclaimer">Unofficial fan project. Not connected with the BCCI, the IPL or any franchise.</p></div><Hero /></section>
+    <nav className="flags" aria-label="The ten franchises"><ul>{TEAM_IDS.map(id => <li key={id} data-kit={id} style={{ '--t': d.teams[id].color } as React.CSSProperties}><a href={`#fr-${id}`}><Crest id={id} team={d.teams[id]} size={84} /><span>{d.teams[id].name}</span></a></li>)}</ul></nav>
+    <section id="franchises"><h2>Franchises on auction morning</h2><div className="frs">{TEAM_IDS.map(id => <FranchiseCard key={id} d={d} id={id} />)}</div></section>
     {hist.length > 0 && <section><h2>Finished auctions</h2><ul className="hist">{hist.map(h => <li key={h.id}><button className="link" onClick={() => go('/history/' + h.id, h)}>{new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}, {h.team ?? 'auctioneer'}, {h.pool.toLowerCase()}</button></li>)}</ul></section>}
+    <DataStatus d={d} />
   </main>
 }
 export async function joinRoom(code: string, body: object) { const r = await api<{ code: string; token: string }>(`/api/rooms/${code}/join`, body); pref.set('seat:' + r.code, r.token); return r }

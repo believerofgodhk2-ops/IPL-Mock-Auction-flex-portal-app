@@ -20,13 +20,13 @@ export function parseCsv(text: string): string[][] {
 /** Strips control characters and markup brackets, and neutralises spreadsheet formulas. */
 export const clean = (v: unknown, max = 80) => String(v ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e<>]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[=+@]+/, '').slice(0, max)
 
-type Field = 'name' | 'country' | 'role' | 'base' | 'est' | 'set' | 'order' | 'capped' | 'overseas' | 'secondary' | 'notes' | 'age'
+type Field = 'name' | 'country' | 'role' | 'base' | 'est' | 'set' | 'setNo' | 'order' | 'capped' | 'overseas' | 'secondary' | 'notes' | 'age'
 const ALIASES: Record<Field, string[]> = {
   name: ['name', 'player', 'player name', 'full name', 'cricketer'], country: ['country', 'nation', 'nationality'],
   role: ['role', 'type', 'category', 'specialism', 'primary role', 'player type', 'skill'],
   base: ['base price', 'base', 'reserve price', 'price', 'reserve', 'starting price', 'base value'],
   est: ['estimated value', 'est value', 'estimate', 'est', 'value', 'internal estimated value', 'market value', 'valuation'],
-  set: ['set', 'set name', 'set code', 'group'], order: ['order', 'sr', 'sr no', 'serial', 'no', 'lot', 'sequence', 'set order'],
+  set: ['set', 'set name', 'set code', 'group'], setNo: ['set no', 'set number'], order: ['order', 'lot', 'sequence', 'set order'], // never a serial number
   capped: ['capped', 'capped uncapped', 'status', 'c u', 'c u a', 'capped status'], overseas: ['overseas', 'foreign', 'is overseas', 'overseas status', 'indian overseas'],
   secondary: ['secondary roles', 'secondary role', 'secondary', 'other roles'], notes: ['notes', 'note', 'comments', 'remarks'], age: ['age'],
 }
@@ -69,13 +69,14 @@ export function toDraft(rows: unknown[][]): { rows: DraftRow[]; missing: string[
   const out = rows.slice(1).map((r, i) => {
     const country = at(r, 'country'), cap = at(r, 'capped'), os = at(r, 'overseas')
     return {
-      ord: Number(at(r, 'order')) || i, key: i + 1, name: at(r, 'name'), country, role: at(r, 'role'), base: unit(at(r, 'base'), 'base'), est: unit(at(r, 'est'), 'est'), set: (at(r, 'set') || 'SET 1').toUpperCase().slice(0, 16),
+      ord: Number(at(r, 'order')) || i, sn: Number(at(r, 'setNo')) || Infinity, key: i + 1, name: at(r, 'name'), country, role: at(r, 'role'), base: unit(at(r, 'base'), 'base'), est: unit(at(r, 'est'), 'est'), set: (at(r, 'set') || 'SET 1').toUpperCase().slice(0, 16),
       capped: /^(capped|c|yes|y|true|1)$/i.test(cap), overseas: os ? (/^indian?$/i.test(os) ? false : yes(os)) : !!country && !/^(india|ind)$/i.test(country), secondary: at(r, 'secondary'), notes: at(r, 'notes'), age: at(r, 'age'),
       extra: Object.fromEntries(head.map((h, j) => [h, clean(r[j], 120)] as const).filter(([h, v], j) => h && v && !used.has(j)).slice(0, 12)),
     }
   })
   if (map.order !== undefined) out.sort((a, b) => a.ord - b.ord)
-  return { rows: out.map(({ ord: _o, ...r }) => r), missing: (['name', 'role', 'base'] as const).filter(f => map[f] === undefined) }
+  if (map.setNo !== undefined) out.sort((a, b) => (a.sn === b.sn ? 0 : a.sn - b.sn)) // stable: rows of one set stay as they are in the file
+  return { rows: out.map(({ ord: _o, sn: _s, ...r }) => r), missing: (['name', 'role', 'base'] as const).filter(f => map[f] === undefined) }
 }
 export const blankRow = (key: number): DraftRow => ({ key, name: '', country: 'India', role: 'Batter', base: '30', est: '', set: 'SET 1', capped: false, overseas: false, secondary: '', notes: '', age: '', extra: {} })
 

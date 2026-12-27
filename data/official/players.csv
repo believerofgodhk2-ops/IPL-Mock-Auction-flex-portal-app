@@ -1,8 +1,7 @@
 sr,set,name,country,age,role,bowling,status,base_lakh,team_2026,bats,bowls
-1,BA2,Bevon Jacobs,New Zealand,24,BATTER,P,C,200,,R,Right-arm medium fast
-2,BA2,Daryl Mitchell,New Zealand,35,BATTER,P,C,200,,R,Right-arm medium fast
+283,BA1,Mayank Agarwal,India,36,BATTER,S,C,75,,R,Right-arm off spin
+294,BA1,Devon Conway,New Zealand,35,BATTER,,C,200,,L,
 4,BA1,Karun Nair,India,35,BATTER,S,C,75,DC,R,Right-arm off spin
-5,BA2,Pathum Nissanka,Sri Lanka,28,BATTER,,C,75,DC,R,
 6,BA1,Shimron Hetmyer,West Indies,30,BATTER,,C,200,RR,L,
 7,BA1,Sineth Jayawardena,Sri Lanka,22,BATTER,S,C,75,,L,Right-arm off spin
 8,AL1,Ben Stokes,England,35,ALL-ROUNDER,P,C,200,,L,Right-arm medium fast
@@ -12,7 +11,7 @@ sr,set,name,country,age,role,bowling,status,base_lakh,team_2026,bats,bowls
 12,AL1,Nathan Smith,New Zealand,28,ALL-ROUNDER,P,C,100,,R,Right-arm fast medium
 13,AL1,Rachin Ravindra,New Zealand,27,ALL-ROUNDER,S,C,200,KKR,L,Left-arm slow orthodox
 14,AL1,Shamar Springer,West Indies,29,ALL-ROUNDER,P,C,75,,R,Right-arm fast medium
-15,AL4,Wanindu Hasaranga,Sri Lanka,29,ALL-ROUNDER,S,C,200,LSG,R,Right-arm leg spin
+297,WK1,Rahmanullah Gurbaz,Afghanistan,25,WICKETKEEPER,,C,200,,R,
 16,WK1,Connor Esterhuizen,South Africa,25,WICKETKEEPER,,C,75,GT,R,
 18,WK1,Rahul Tripathi,India,36,WICKETKEEPER,,C,75,KKR,R,
 19,WK1,Shai Hope,West Indies,33,WICKETKEEPER,,C,200,,R,
@@ -275,7 +274,6 @@ sr,set,name,country,age,role,bowling,status,base_lakh,team_2026,bats,bowls
 280,UAL9,Rohan Rana,India,25,ALL-ROUNDER,P,U,30,,R,Right-arm medium fast
 281,UAL9,Siddhant Bansal,India,28,ALL-ROUNDER,S,U,30,,R,Left-arm unorthodox spin
 282,UAL9,Sumit Sharma,India,26,ALL-ROUNDER,P,U,30,,R,Right-arm fast
-283,BA1,Mayank Agarwal,India,36,BATTER,S,C,75,,R,Right-arm off spin
 284,BA2,Shamim Hossain,Bangladesh,26,BATTER,S,C,75,,L,Right-arm off spin
 285,AL4,George Linde,South Africa,35,ALL-ROUNDER,S,C,125,,L,Left-arm slow orthodox
 286,FA5,Hasan Mahmud,Bangladesh,30,BOWLER,P,C,75,,R,Right-arm fast medium
@@ -286,11 +284,13 @@ sr,set,name,country,age,role,bowling,status,base_lakh,team_2026,bats,bowls
 291,UBA6,Abhinav Tejrana,India,26,BATTER,S,U,30,,L,Right-arm off spin
 292,UFA6,Navdeep Saini,India,34,BOWLER,P,U,50,KKR,R,Right-arm fast
 293,UAL9,Ajay Kookana,India,33,ALL-ROUNDER,S,U,30,,L,Left-arm slow orthodox
-294,BA1,Devon Conway,New Zealand,35,BATTER,,C,200,,L,
 295,BA2,Jordan Hermann,South Africa,25,BATTER,S,C,75,,L,Right-arm off spin
 296,BA2,Tim Robinson,New Zealand,24,BATTER,,C,75,,R,
-297,WK1,Rahmanullah Gurbaz,Afghanistan,25,WICKETKEEPER,,C,200,,R,
 298,WK1,Sam Harper,Australia,30,WICKETKEEPER,,C,75,,R,
 299,UBA6,Joshua Brown,Australia,33,BATTER,S,U,40,,R,Right-arm off spin
+1,BA2,Bevon Jacobs,New Zealand,24,BATTER,P,C,200,,R,Right-arm medium fast
+2,BA2,Daryl Mitchell,New Zealand,35,BATTER,P,C,200,,R,Right-arm medium fast
+5,BA2,Pathum Nissanka,Sri Lanka,28,BATTER,,C,75,DC,R,
+15,AL4,Wanindu Hasaranga,Sri Lanka,29,ALL-ROUNDER,S,C,200,LSG,R,Right-arm leg spin
 300,BA2,Pavan Rathnayake,Sri Lanka,24,BATTER,,C,75,,R,
 301,BA2,Tawhid Hridoy,Bangladesh,26,BATTER,,C,75,,R,

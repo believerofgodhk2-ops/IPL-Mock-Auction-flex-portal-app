@@ -6,7 +6,7 @@ Edit the files in `data/official`, then run `npm run data`. No code changes are 
 
 | File | Contents |
 |---|---|
-| `players.csv` | One row per player: serial, set, name, country, age, role, bowling (P or S), status (C capped, U uncapped, A associate), base price in lakh, 2026 team, batting hand (R or L), bowling style |
+| `players.csv` | One row per player, **in the row order of the IPL's document**. The portal plays set by set and keeps this order inside each set. The serial number is stored but never used for sorting: serial, set, name, country, age, role, bowling (P or S), status (C capped, U uncapped, A associate), base price in lakh, 2026 team, batting hand (R or L), bowling style |
 | `franchises.json` | Purses, slots, retirement refunds, colours, AI personality and role emphasis |
 | `retained.txt` | Retained squads as name / roles / rating. `*` marks overseas |
 | `goa_results.csv` | Real sale prices, used only to scale AI scouting |

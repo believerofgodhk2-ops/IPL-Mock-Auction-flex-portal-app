@@ -342,3 +342,20 @@ test('card borders: nothing above the team strip while bidding, and one complete
     expect(r).toMatchObject({ sides: ['5px', '5px', '5px', '5px'], one: 1, full: true, inner: ['0px', '0px', '0px', '0px'], shadow: 'none' }); if (bright) { await banner('.v-to'); expect(r.colour).toBe(bright) }
   }
 })
+test('after the intro the mode choice comes first, and the installation guide opens only from the menu @phone', async ({ page }) => {
+  await page.goto('/'); for (const n of ['Single player']) { const r = await page.getByRole('button', { name: `Select mode: ${n}` }).boundingBox(); expect(r!.y + r!.height).toBeLessThan(page.viewportSize()!.height) }
+  expect(await page.evaluate(() => { const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top; return y('.modes') < y('.hero') && y('.hero') < y('.flags') && y('.flags') < y('.data') })).toBe(true)
+  await expect(page.getByText(/install/i).filter({ visible: true })).toHaveCount(0); const menu = page.getByRole('button', { name: 'Menu' }); await menu.click(); await expect(menu).toHaveAttribute('aria-expanded', 'true'); await page.keyboard.press('Escape'); await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await menu.click(); await page.getByRole('button', { name: 'Installation guide' }).click(); const dlg = page.getByRole('dialog', { name: 'Installation guide' }); await expect(dlg).toContainText('npm run build'); await noSideScroll(page)
+  const { AxeBuilder } = await import('@axe-core/playwright'), ok = async () => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.map(v => v.id + ' ' + v.nodes.map(n => n.html).join())).toEqual([]); await ok()
+  await dlg.getByRole('button', { name: 'Close' }).click(); await expect(dlg).toHaveCount(0); await expect(menu).toBeFocused()
+  await menu.click(); await page.getByRole('button', { name: 'Player list' }).click(); const list = page.getByRole('dialog', { name: 'Player list' }); await expect(list.locator('li')).toHaveCount(295); expect(await list.locator('li b').evaluateAll(e => e.slice(0, 5).map(x => x.textContent))).toEqual(['Mayank Agarwal', 'Devon Conway', 'Karun Nair', 'Shimron Hetmyer', 'Sineth Jayawardena']); expect(await list.locator('h3').evaluateAll(e => e.slice(0, 3).map(x => x.textContent))).toEqual(['Set 1: BA1', 'Set 2: AL1', 'Set 3: WK1'])
+  await ok(); await list.getByRole('searchbox').fill('al4'); await expect(list.locator('li')).toHaveCount(7); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(list).toHaveCount(0); await menu.click(); await page.getByRole('button', { name: 'Franchises' }).click(); await expect(page.getByRole('heading', { name: 'Franchises on auction morning' })).toBeInViewport()
+})
+test('the menu works during an auction without leaving it, and the first player is Mayank Agarwal @phone', async ({ page }) => {
+  await start(page); await expect(page.locator('.who h1')).toHaveText('Mayank Agarwal'); await page.getByRole('button', { name: 'Menu' }).click(); await expect(page.locator('.menu li')).toHaveCount(2); await page.getByRole('button', { name: 'Installation guide' }).click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Escape'); await expect(lot(page)).toBeVisible(); await noSideScroll(page)
+})
+test('the top bar fits every width, on the home page and in an auction', async ({ page }) => {
+  const sweep = async () => { for (let w = 320; w <= 1440; w += 20) { await page.setViewportSize({ width: w, height: 800 }); expect([w, await page.evaluate(() => { const R = (s: string) => document.querySelector(s)!.getBoundingClientRect(), a = R('.brand'), b = R('.anniv'), c = R('.menub'); return [document.documentElement.scrollWidth - innerWidth <= 0, a.right <= b.left + 1, b.right <= c.left + 1, c.right <= innerWidth] })]).toEqual([w, [true, true, true, true]]) } }
+  await page.goto('/'); await expect(page.locator('.fr')).toHaveCount(10); await sweep(); await page.setViewportSize({ width: 1280, height: 800 }); await start(page); await page.getByRole('button', { name: 'Pause' }).first().click(); await sweep()
+})

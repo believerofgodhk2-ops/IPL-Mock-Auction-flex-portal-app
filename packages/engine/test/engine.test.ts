@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { applyPatch, Auction, diff, increment, INTRO, makeView, recordsOf, TEAM_IDS, type Intent } from '../src/index.ts'
 import { allHuman, as, bid, cfg, data, host, player, pool, quiet, runOut } from './helpers.ts'
@@ -10,6 +11,14 @@ describe('official data', () => {
     expect(data.players).toHaveLength(295); expect(data.sets).toHaveLength(40); expect(data.sets[0]).toBe('BA1')
     expect(new Set(data.players.map(p => p.name)).size).toBe(295)
     const idx = data.players.map(p => data.sets.indexOf(p.set)); expect(idx).toEqual([...idx].sort((a, b) => a - b))
+  })
+  it('goes set by set, and inside a set keeps the row order of the document, never the serial number', () => {
+    const doc = readFileSync(new URL('../../../data/official/players.csv', import.meta.url), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(',')), of = (s: string) => data.players.filter(p => p.set === s).map(p => p.name)
+    for (const s of data.sets) expect(of(s)).toEqual(doc.filter(r => r[1] === s).map(r => r[2]))
+    expect(of('BA1')).toEqual(['Mayank Agarwal', 'Devon Conway', 'Karun Nair', 'Shimron Hetmyer', 'Sineth Jayawardena'])
+    expect(of('WK1')).toEqual(['Rahmanullah Gurbaz', 'Connor Esterhuizen', 'Rahul Tripathi', 'Shai Hope', 'Sam Harper'])
+    expect(of('BA2')).toEqual(['Shamim Hossain', 'Jordan Hermann', 'Tim Robinson', 'Bevon Jacobs', 'Daryl Mitchell', 'Pathum Nissanka', 'Pavan Rathnayake', 'Tawhid Hridoy'])
+    const a = quiet(); expect(a.s.lot!.pid).toBe(data.players[0]!.id); expect(a.s.order.BA1).toEqual(data.players.slice(0, 5).map(p => p.id))
   })
   it('contains every late addition named in the brief and no withdrawn or retained player', () => {
     const names = new Set(data.players.map(p => p.name))
@@ -39,7 +48,7 @@ describe('bids and countdown', () => {
   })
   it('keeps the AI waiting for the introduction too', () => {
     const a = Auction.create(pool, cfg({ seed: 4 }), {}, () => 0); a.act(host, { t: 'start' }); let opened = 0, early = 0, seq = 0
-    for (let i = 0; i < 6000; i++) { const was = a.s.lot?.intro ?? 0; a.advance(50); if (a.s.seq > seq && was > 50) early++; if (was && !a.s.lot?.intro) opened++; seq = a.s.seq }
+    for (let i = 0; i < 9000; i++) { const was = a.s.lot?.intro ?? 0; a.advance(50); if (a.s.seq > seq && was > 50) early++; if (was && !a.s.lot?.intro) opened++; seq = a.s.seq }
     expect(opened).toBeGreaterThan(5); expect(seq).toBeGreaterThan(10); expect(early).toBe(0)
   })
   it('gives the auctioneer time to call each AI bid', () => {
