@@ -358,9 +358,10 @@ test('a sleeping server: creating a room waits for it to wake instead of failing
   await page.goto('/new/host?team=CSK'); await page.getByLabel(/your name/i).fill('Asha'); await page.getByRole('button', { name: 'Create room' }).click(); await page.waitForTimeout(4000); up = true
   await expect(page).toHaveURL(/\/room\//, { timeout: 20_000 })
 })
-test('after the intro the mode choice comes first, and the installation guide opens only from the menu @phone', async ({ page }) => {
-  await page.goto('/'); for (const n of ['Single player']) { const r = await page.getByRole('button', { name: `Select mode: ${n}` }).boundingBox(); expect(r!.y + r!.height).toBeLessThan(page.viewportSize()!.height) }
-  expect(await page.evaluate(() => { const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top; return y('.modes') < y('.hero') && y('.hero') < y('.flags') && y('.flags') < y('.data') })).toBe(true)
+test('the anniversary banner is on top with the modes directly below it, and the installation guide opens only from the menu @phone', async ({ page }) => {
+  await page.goto('/'); await expect(page.locator('.hero + .modes')).toHaveCount(1); expect((await page.locator('.modes article').first().boundingBox())!.y).toBeLessThan(page.viewportSize()!.height * 0.8)
+  if (test.info().project.name === 'desktop') { const was = page.viewportSize()!; await page.setViewportSize({ width: 1440, height: 900 }); const r = (await page.getByRole('button', { name: 'Select mode: Single player' }).boundingBox())!; expect(r.y + r.height).toBeLessThanOrEqual(900); await page.setViewportSize(was) }
+  expect(await page.evaluate(() => { const y = (s: string) => document.querySelector(s)!.getBoundingClientRect().top; return y('.hero') < y('.modes') && y('.modes') < y('.flags') && y('.flags') < y('.data') })).toBe(true)
   await expect(page.getByText(/install/i).filter({ visible: true })).toHaveCount(0); const menu = page.getByRole('button', { name: 'Menu' }); await menu.click(); await expect(menu).toHaveAttribute('aria-expanded', 'true'); await page.keyboard.press('Escape'); await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await menu.click(); await page.getByRole('button', { name: 'Installation guide' }).click(); const dlg = page.getByRole('dialog', { name: 'Installation guide' }); await expect(dlg).toContainText('npm run build'); await noSideScroll(page)
   const { AxeBuilder } = await import('@axe-core/playwright'), ok = async () => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.map(v => v.id + ' ' + v.nodes.map(n => n.html).join())).toEqual([]); await ok()
