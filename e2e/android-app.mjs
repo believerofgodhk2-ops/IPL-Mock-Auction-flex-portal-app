@@ -19,6 +19,7 @@ await p.waitForSelector('#intro.go', { timeout: 20_000 }).catch(() => {}); await
 await expect(p.locator('#intro')).toHaveCount(0, { timeout: 20_000 }); await wait(500); shot('2-home') // the opening plays by itself in the app
 await expect(p.locator('.top')).toContainText('IPL 20th Anniversary')
 await p.waitForFunction(() => innerWidth > 0); const insets = await p.evaluate(() => ({ head: document.querySelector('.top').getBoundingClientRect().height, sat: getComputedStyle(document.querySelector('.top')).paddingTop, over: document.documentElement.scrollWidth - innerWidth, w: innerWidth, h: innerHeight })); console.log(insets); expect(insets.over).toBeLessThanOrEqual(0)
+sh('settings put global hide_error_dialogs 1') // the virtual phone's own launcher can hang and cover the app with a message
 await expect(p.getByRole('button', { name: 'Select mode: Multiplayer' })).toBeVisible(); await p.evaluate(() => document.querySelector('[aria-label="Select mode: Multiplayer"]').click()); await expect(p.getByRole('button', { name: 'Host a room' })).toBeEnabled()
 const tap = async r => { await expect(r).toBeVisible(); await r.evaluate(e => e.click()) }
 await tap(p.getByRole('button', { name: 'Select mode: Single player' })); await tap(p.getByRole('button', { name: /Chennai Super Kings/ })); await tap(p.getByRole('button', { name: 'Go to the briefing' })); await tap(p.getByRole('button', { name: 'Start the auction' }))
