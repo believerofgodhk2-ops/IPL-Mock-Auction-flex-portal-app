@@ -15,9 +15,19 @@ export const ARTIFACT = (import.meta.env.VITE_ARTIFACT_URL as string | undefined
 export const MULTIPLAYER = !EMBED && (!native || !!SERVER)
 export const wsUrl = () => (SERVER || location.origin).replace(/^http/, 'ws') + '/ws'
 
+const send = (path: string, body?: object) => fetch(SERVER + path, body ? { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) } : undefined)
+/** A free server sleeps when nobody uses it, and can refuse the first calls while it starts. Waits up to about 40 seconds for it to answer. */
+async function awake() {
+  for (const wait of [1, 2, 4, 8, 12, 12]) {
+    if (navigator.onLine === false) return false
+    await new Promise(r => setTimeout(r, wait * 1000))
+    if (await send('/api/health').then(r => r.ok, () => false)) return true
+  }
+  return false
+}
 export async function api<T>(path: string, body?: object): Promise<T> {
   let r: Response
-  try { r = await fetch(SERVER + path, body ? { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) } : undefined) } catch { throw new Error('The auction server could not be reached. Check your connection and try again.') }
+  try { r = await send(path, body).catch(async e => { if (await awake()) return send(path, body); throw e }) } catch { throw new Error('The auction server could not be reached. Check your connection and try again.') }
   const j = await r.json().catch(() => ({ error: 'The auction server is not available here.' }))
   if (!r.ok) throw new Error(j.error ?? 'That did not work. Try again.')
   return j as T

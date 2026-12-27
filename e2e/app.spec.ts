@@ -353,3 +353,8 @@ for (const [w, h] of [[320, 568], [360, 740], [844, 390], [768, 1024], [1920, 10
   await page.setViewportSize({ width: w, height: h }); for (const u of ['/', '/install', '/new/single?team=CSK']) { await page.goto(u); await expect(page.locator('main h1')).toBeVisible(); await noSideScroll(page) }
   await page.getByRole('button', { name: 'Go to the briefing' }).click(); await noSideScroll(page); await page.getByRole('button', { name: 'Start the auction' }).click(); await expect(page.getByRole('timer')).toBeVisible(); await expect(page.getByRole('button', { name: /^Bid/ })).toBeInViewport({ ratio: 1 }); await noSideScroll(page)
 })
+test('a sleeping server: creating a room waits for it to wake instead of failing', async ({ browser }) => {
+  const page = await noIntro(await (await browser.newContext({ serviceWorkers: 'block' })).newPage()); let up = false; await page.route('**/api/**', r => up ? r.continue() : r.abort())
+  await page.goto('/new/host?team=CSK'); await page.getByLabel(/your name/i).fill('Asha'); await page.getByRole('button', { name: 'Create room' }).click(); await page.waitForTimeout(4000); up = true
+  await expect(page).toHaveURL(/\/room\//, { timeout: 20_000 })
+})
