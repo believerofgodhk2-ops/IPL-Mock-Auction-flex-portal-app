@@ -1,0 +1,86 @@
+/* The bidding card and the sold screen size themselves from their own box, not from the window, so every screen shape works. */
+
+/* ---- bidding card: 1cqi is 1% of the card's width ---- */
+.lot{container:lot/inline-size}
+.lot .lot-main{gap:clamp(10px,2.4cqi,24px);padding:clamp(6px,1cqi,10px) clamp(12px,2.2cqi,22px) clamp(10px,1.6cqi,16px)}
+.lot .lot-top{padding:clamp(8px,1.4cqi,14px) clamp(12px,2.2cqi,22px) 0;font-size:clamp(15px,2cqi,18px);flex-wrap:wrap}
+/* --name is how many letters the name has. A long name gets smaller letters before it wraps. */
+.lot .who h1{font-size:clamp(26px,min(7cqi,118cqi/max(var(--name),9)),62px);overflow-wrap:normal;text-wrap:balance}
+.lot .facts{font-size:clamp(14px,1.9cqi,17px);gap:clamp(4px,.7cqi,7px) clamp(9px,1.7cqi,16px)}
+.lot .nums{gap:clamp(4px,1cqi,10px) clamp(14px,3.2cqi,30px)}
+.lot .nums dt{font-size:clamp(13px,1.65cqi,15px)}
+.lot .nums dd{font-size:clamp(18px,3.1cqi,28px);white-space:nowrap}
+.lot .pnotes{font-size:clamp(13px,1.6cqi,15px)}
+.lot .ring{--r:clamp(74px,15cqi,138px);width:var(--r);height:var(--r)}
+.lot .ring span{font-size:calc(var(--r)*.45)}
+.lot .ring.waiting span{font-size:calc(var(--r)*.34);padding-top:calc(var(--r)*.1)}
+.lot .ring.waiting small{font-size:clamp(11px,calc(var(--r)*.1),14px);top:22%}
+.lot .paddle{gap:clamp(10px,2cqi,20px);padding:clamp(9px,1.6cqi,16px) clamp(12px,2.4cqi,24px)}
+.lot .paddle>div{min-width:0}.lot .paddle>div:first-child{flex:none;font-size:clamp(14px,1.8cqi,17px)}
+.lot .paddle .price{font-size:clamp(34px,9cqi,84px)}
+/* The leading team stands as large for every franchise. The row keeps the logo's height before the first bid too, so nothing jumps. */
+.lot{--mark:clamp(46px,8.6cqi,84px)}
+.lot .paddle{min-height:calc(var(--mark)*1.12 + 8px + 2*clamp(9px,1.6cqi,16px))}
+.lot .paddle .hb{font-weight:700;font-size:1.12em}
+.lot .leader{font-size:clamp(20px,4.1cqi,40px);line-height:1.04;gap:clamp(8px,1.5cqi,16px);justify-content:flex-end}
+.lot .leader small{font-size:max(13px,.45em);line-height:1.3}
+.lot .leader>span{min-width:0;overflow-wrap:normal;text-wrap:balance}
+.lot .leader .crest{width:var(--mark);height:auto;flex:none}
+.lot .bidbar{gap:clamp(8px,1.4cqi,12px);padding:clamp(9px,1.6cqi,16px) clamp(12px,2.2cqi,20px)}
+.lot .bidbtn{font-size:clamp(19px,3.5cqi,32px)!important;padding-inline:clamp(12px,3.6cqi,36px)!important;min-height:clamp(52px,7.6cqi,72px)!important;white-space:nowrap}
+.lot .passbtn{font-size:clamp(17px,2.8cqi,25px)!important;padding-inline:clamp(12px,2.8cqi,28px)!important;min-height:clamp(52px,7.6cqi,72px)!important;min-width:clamp(76px,12cqi,112px)}
+.lot .bidbar p{flex:1 1 200px;min-width:0;font-size:clamp(14px,1.7cqi,16px)}
+.late{display:inline-block;margin-left:10px;padding:2px 10px;border-radius:99px;background:#060b26;color:#ffe39a;font:700 .95em/1.4 var(--disp);animation:late .5s cubic-bezier(.2,1.7,.4,1)}
+@keyframes late{from{transform:scale(.3);opacity:0}}
+@container lot (max-width:600px){.lot .bidbtn{flex:2 1 0}.lot .passbtn{flex:1 1 0;min-width:0}.lot .bidbar p{flex:1 0 100%}.lot kbd{display:none}}
+/* Narrow cards: the name takes the full width, and the clock sits beside the figures. */
+@container lot (max-width:470px){
+.lot .lot-main{grid-template-columns:minmax(0,1fr) auto;align-items:end}.lot .who{display:contents}
+.lot .who h1,.lot .who .facts,.lot .who .pnotes{grid-column:1/-1}.lot .who h1{font-size:clamp(26px,min(10.5cqi,175cqi/max(var(--name),9)),46px)}
+.lot .nums{grid-column:1;align-self:center}.lot .ring{grid-column:2;grid-row:3}}
+@container lot (max-width:330px){.lot .paddle{flex-direction:column;align-items:stretch}.lot .leader{justify-content:flex-start;text-align:left}}
+@media(max-height:820px) and (min-width:561px){.lot{--mark:clamp(46px,7cqi,66px)}.lot .paddle{padding-block:6px;min-height:calc(var(--mark)*1.12 + 20px)}.lot .paddle .price{font-size:clamp(34px,7cqi,64px)}}
+
+/* A phone on its side: one column, so the card has the whole width and fits the short screen. */
+@media(max-height:500px) and (orientation:landscape){.stage{grid-template-columns:minmax(0,1fr)}.lot{min-height:0}.lot .lot-main{padding-block:2px 6px}.lot .who{gap:4px}.lot .pnotes{display:none}.lot .who h1{font-size:clamp(24px,4.2cqi,38px)}.lot .ring{--r:78px}.lot .nums dd{font-size:20px}.lot .nums dt{font-size:13px}.lot{--mark:44px}.lot .paddle{padding-block:4px;min-height:0}.lot .paddle .price{font-size:36px}.lot .leader{font-size:26px}.lot .bidbar{padding-block:6px}.lot .bidbtn,.lot .passbtn{min-height:46px!important;font-size:20px!important}.board ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:350px){.anniv svg{width:40px;height:38px}.anniv b{font-size:12.5px}.brand svg{width:32px;height:32px}.brand b{font-size:18px}.brand i{font-size:12px}}
+
+/* ---- franchise list: nothing is cut off ---- */
+.board{container:board/inline-size}
+.board .line b:first-child,.board .p{font-size:clamp(19px,7.4cqi,27px)}
+.board .one{white-space:normal;overflow:visible;text-overflow:clip}
+.board .plaque .grow{min-width:0}.board .line{flex-wrap:wrap;row-gap:2px}.board .line .p{margin-left:auto}
+.chips .plaque>span{min-width:0}.chips .plaque small{white-space:normal}
+
+/* ---- sold ---- */
+/* One centre line: tick, SOLD, player, then the winner's band: logo on its striped jersey panel at the left, team in
+   the centre, price at the right. --u is the unit everything
+   is measured in, taken from whichever of height or width is tighter, so the whole picture always fits its box. */
+.verdict.sold{container:sold/size;place-items:stretch}
+.verdict.sold .verdict-in{--u:min(1cqh,.56cqw);--logo:calc(var(--u)*34);height:100%;padding:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:0;justify-items:stretch;animation:none}
+.v-top{display:grid;justify-items:center;align-content:center;gap:calc(var(--u)*2);padding:calc(var(--u)*1.5) 12px}
+.verdict.sold .mark{width:calc(var(--u)*13);animation:rise .75s .2s cubic-bezier(.3,1.25,.5,1) backwards}
+.verdict.sold .mark *{animation-duration:.35s}.verdict.sold .mark path{animation-delay:.12s}
+.verdict.sold .stamp{font-size:calc(var(--u)*14);line-height:1;border-width:max(3px,calc(var(--u)*1.1));padding:calc(var(--u)*.6) calc(var(--u)*4) calc(var(--u)*1.2);border-radius:calc(var(--u)*2);margin:0;transform:none;animation:settle .6s .3s cubic-bezier(.2,1.5,.4,1) backwards}
+.verdict.sold .v-name{margin:0;max-width:100%;font:800 min(calc(var(--u)*16),calc(196cqw/max(var(--name),6)))/1 var(--disp);color:#fff;text-align:center;text-shadow:0 3px 18px #00140bd9;animation:settle .5s .5s cubic-bezier(.2,1.2,.4,1) backwards}
+.v-top .muted{color:#d6ffe8;font-size:max(14px,calc(var(--u)*3.4))}
+/* The panel takes its size from the logo, whatever the logo's shape, and the stripes repeat a whole number of times to fill it. */
+.verdict.sold .v-to{position:relative;width:100%;margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);align-items:stretch;justify-items:stretch;gap:0;background:var(--blend,none),var(--band);color:#fff;animation:band .5s .45s cubic-bezier(.2,.9,.3,1) backwards}
+.v-kit{order:-1;display:grid;place-items:center;padding:calc(var(--u)*2) 6px;background:var(--kit) center/auto calc(var(--u)*19) round;border-right:4px solid #ecbd52}
+.v-kit .crest,.v-kit img{display:block;width:auto;height:auto;max-width:min(calc(var(--logo)*1.9),100%);max-height:var(--logo);aspect-ratio:auto;object-fit:contain;filter:drop-shadow(0 0 3px #0a1244) drop-shadow(0 6px 12px #000c);animation:logo .6s .75s cubic-bezier(.2,1.5,.4,1) backwards}
+.v-kit svg.crest{height:var(--logo);aspect-ratio:84/67}.v-kit img{height:var(--logo)}
+.verdict.sold .v-to .v-team,.verdict.sold .v-to .v-price{align-self:center;min-width:0;padding:calc(var(--u)*1.5) 12px;font-size:min(calc(var(--u)*12.5),4.7cqw);line-height:1.04;color:inherit;text-shadow:none;text-align:center;text-wrap:balance}
+.verdict.sold .v-to .v-price{white-space:nowrap;padding-inline:4px;font-size:min(calc(var(--u)*14.8),5.55cqw)}
+@keyframes rise{from{transform:translateY(150%) scale(.5);opacity:0}45%{opacity:1}}
+@keyframes settle{from{transform:scale(1.9);opacity:0}}
+@keyframes band{from{clip-path:inset(0 50%)}to{clip-path:inset(0 -10%)}}
+@keyframes logo{from{transform:scale(.3);opacity:0}}
+/* Portrait: the striped panel runs the full width with the logo in the middle, and the name and price sit beneath it. */
+@container sold (max-aspect-ratio:13/10){
+.verdict.sold .verdict-in{--u:min(.71cqh,1.32cqw);--logo:calc(var(--u)*39)}
+.verdict.sold .v-to{grid-template-columns:minmax(0,1fr)}
+.v-kit{padding-block:calc(var(--u)*2.5);border-right:0}
+.verdict.sold .v-to .v-team,.verdict.sold .v-to .v-price{font-size:min(calc(var(--u)*13),calc(205cqw/max(var(--team),9)));padding:calc(var(--u)*2) 12px 0}
+.verdict.sold .v-to .v-price{padding:0 12px calc(var(--u)*2.5)}
+.verdict.sold .stamp{font-size:calc(var(--u)*15)}.verdict.sold .mark{width:calc(var(--u)*14)}.verdict.sold .v-name{font-size:min(calc(var(--u)*17),calc(196cqw/max(var(--name),6)))}}
+@media(prefers-reduced-motion:reduce){.verdict.sold .mark,.verdict.sold .stamp,.verdict.sold .v-name,.verdict.sold .v-to,.v-kit .crest,.late{animation:none}}

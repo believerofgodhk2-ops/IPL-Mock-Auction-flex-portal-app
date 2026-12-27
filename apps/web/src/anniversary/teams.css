@@ -1,0 +1,56 @@
+/* Team buttons: gold-framed plaques in each team's colours, for the 20th season. */
+.plaque,.pickb.team,.pick label[style]{--frame:linear-gradient(160deg,#fff3c4,#c98a22 28%,#ffe39a 50%,#a56a14 72%,#ffe9ae);--c:var(--t,#2d42a6);position:relative;overflow:hidden;isolation:isolate;border:2px solid transparent;border-radius:12px;color:#fff;font:inherit;text-align:left;cursor:pointer;
+background:linear-gradient(105deg,color-mix(in srgb,var(--c) 72%,#0a1244),color-mix(in srgb,var(--c) 34%,#0a1244) 46%,color-mix(in srgb,var(--c) 14%,#0a1244)) padding-box,var(--frame) border-box;box-shadow:inset 0 1px #ffffff40,0 10px 20px -10px #000c;transition:transform .2s,box-shadow .2s,filter .2s}
+.plaque::before,.pickb.team::before,.pick label[style]::before{content:"";position:absolute;inset:3px;border:1px solid #ffe6a659;border-radius:8px;z-index:-1;background:conic-gradient(from 100deg at 16% -30%,#0000 0 8deg,#ffffff1f 14deg,#0000 20deg 30deg,#ffffff17 37deg,#0000 44deg 56deg,#ffffff1c 62deg,#0000 70deg)}
+.plaque::after,.pickb.team::after,.pick label[style]::after{content:"";position:absolute;inset:-20% auto -20% 0;width:34%;background:linear-gradient(100deg,#fff0,#fff6d680,#fff0);transform:translateX(-140%) skewX(-18deg);pointer-events:none}
+.plaque:hover,.pickb.team:hover:enabled,.pick label[style]:hover,.mode-opts .pickb.team:hover,.panel .pickb.team:hover:enabled,.viewer .pickb.team:hover{transform:translateY(-2px);box-shadow:inset 0 1px #ffffff66,0 0 0 1px #ffe6a680,0 14px 28px -10px #000;
+background:linear-gradient(105deg,color-mix(in srgb,var(--c) 84%,#0a1244),color-mix(in srgb,var(--c) 44%,#0a1244) 46%,color-mix(in srgb,var(--c) 22%,#0a1244)) padding-box,var(--frame) border-box}
+.plaque:hover::after,.pickb.team:hover:enabled::after,.pick label[style]:hover::after{transform:translateX(420%) skewX(-18deg);transition:transform .8s}
+.plaque:active,.pickb.team:active:enabled{transform:none}
+.mode-opts .pickb.team,.panel .pickb.team,.viewer .pickb.team{background:linear-gradient(105deg,color-mix(in srgb,var(--c) 72%,#0a1244),color-mix(in srgb,var(--c) 34%,#0a1244) 46%,color-mix(in srgb,var(--c) 14%,#0a1244)) padding-box,var(--frame) border-box}
+.plaque .crest,.pickb.team .crest,.pick label[style] .crest{filter:drop-shadow(0 3px 5px #000a)}
+
+/* Franchises beside the auction */
+.board{padding:16px 14px}
+.board header{display:flex;align-items:center;gap:12px}.board header svg{width:60px;height:54px;filter:drop-shadow(0 3px 6px #0009)}.board h2{font-size:29px}
+.board ul{gap:10px}
+.board li,.board li.lead{border:0;background:none;box-shadow:none;border-radius:12px}
+.board li>.plaque{width:100%;border:2px solid transparent;display:flex;gap:10px;align-items:center;padding:11px 14px 11px 8px;background:linear-gradient(105deg,color-mix(in srgb,var(--c) 72%,#0a1244),color-mix(in srgb,var(--c) 34%,#0a1244) 46%,color-mix(in srgb,var(--c) 14%,#0a1244)) padding-box,var(--frame) border-box}
+.board .line{align-items:center;gap:9px}
+.board .line b:first-child{font:800 27px/1 var(--grand);text-shadow:0 2px 5px #000b}
+.board .p{font:700 27px/1 var(--disp);color:#ffe9ae;text-shadow:0 2px 5px #000b;white-space:nowrap}
+.board .full{font:600 16px/1.2 var(--disp);color:#f3f0e4;text-shadow:0 1px 3px #000a}
+.board .plaque small{font-size:14px;color:#e6ebff;text-shadow:0 1px 3px #000a}
+.board .plaque .ctl{font:600 14px/1 Barlow,sans-serif;color:#fff;background:#060b26b3;border:1px solid #ffe6a666;border-radius:99px;padding:4px 9px;white-space:nowrap;text-shadow:none}
+.board .bar{height:8px;margin:5px 0 4px;border-radius:9px;background:#060b26b3;box-shadow:inset 0 1px 3px #000,0 0 0 1px #ffe6a640}.board .bar i{border-radius:9px;background:linear-gradient(180deg,#fff3c4,#e2a531)}
+.board .lead>.plaque{box-shadow:0 0 0 2px #ffe6a6,0 0 26px #ecbd52b3,inset 0 1px #fff8}
+.board .lead>.plaque::after,.chips .lead>.plaque::after{animation:sweep 2.6s infinite}
+@keyframes sweep{0%{transform:translateX(-140%) skewX(-18deg)}55%,100%{transform:translateX(420%) skewX(-18deg)}}
+.board .lead .plaque .ctl{background:linear-gradient(180deg,#fff2c2,#e2a531);color:#241600;font-weight:700}
+.board .out .plaque .ctl{background:#7a1730;border-color:#ffaab4}
+.signs{padding:12px 14px;margin:0 8px;background:#060b2699;border:1px solid #ecbd5259;border-top:0;border-radius:0 0 10px 10px}
+
+/* Live action row */
+.chips{gap:10px}
+.chips li,.chips .lead,.chips .passed,.chips .off{border:0;padding:0;background:none;outline:0;display:block;border-radius:12px;color:#fff}
+.chips .plaque{width:100%;min-height:62px;display:flex;align-items:center;gap:10px;padding:7px 10px}
+.chips .plaque b{display:block;font:800 20px/1.05 var(--grand);text-shadow:0 2px 4px #000b}
+.chips .plaque small{font:600 16px/1.1 var(--disp);color:#f3f0e4}
+.chips .lead>.plaque{--c:#e2a531;color:#241600;background:linear-gradient(180deg,#fff2c2,#f3c65f 45%,#dd9f2e) padding-box,var(--frame) border-box;box-shadow:0 0 0 2px #ffe6a6,0 0 24px #ecbd52a6}
+.chips .lead .plaque b,.chips .lead .plaque small{color:#241600;text-shadow:none}
+.chips .passed>.plaque{background:linear-gradient(105deg,#701a34,#3c0f2a) padding-box,linear-gradient(160deg,#d98a96,#7a3246) border-box}.chips .passed .crest{filter:grayscale(.75) brightness(.75)}.chips .passed .plaque small{color:#ffc9cf}
+.chips .off>.plaque{background:#111a4a padding-box,linear-gradient(160deg,#7d86ad,#3a4680) border-box}.chips .off .crest{filter:grayscale(.8) brightness(.7)}.chips .off .plaque small{color:#c3cbec}
+
+/* Team choice, lobby and spectator pages */
+.pickb.team,.pick label[style]{min-height:78px;padding:10px 14px}
+.pickb.team b,.pick label[style] b{font:700 21px/1.1 var(--disp);text-shadow:0 2px 4px #000b}
+.pickb.team small,.pick label[style] small{color:#f0ecdd;text-shadow:0 1px 3px #000a}
+.pickb.team[aria-pressed=true],.pick label[style]:has(:checked){box-shadow:0 0 0 2px #ffe6a6,0 0 24px #ecbd5299}
+.pickb.team:disabled{opacity:1;filter:saturate(.4) brightness(.72)}
+.mode-opts .pick{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+@media(max-width:1200px){.chips{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1080px){.board .crest{width:62px;height:50px}.board .line b:first-child,.board .p{font-size:22px}.chips{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:820px){.board .crest{width:82px;height:66px}.chips{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:700px){.chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.plaque::after{display:none}}
+@media(max-width:560px){.paddle{gap:12px}.paddle .price{font-size:42px}}

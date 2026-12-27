@@ -1,0 +1,18 @@
+/* Jersey banners: the fabric shows in full behind the emblem and falls into navy behind the words, so text stays readable. */
+.plaque,.pickb.team,.pick label[style],.board li>.plaque,.mode-opts .pickb.team,.panel .pickb.team,.viewer .pickb.team{--fall:linear-gradient(90deg,#0a124400 0,#0a124426 56px,#0a1244e6 94px,#0a1244f0 100%);background:var(--fall) padding-box,var(--kit) left top/150px 150px repeat padding-box,var(--frame) border-box}
+.plaque:hover,.pickb.team:hover:enabled,.pick label[style]:hover,.mode-opts .pickb.team:hover,.panel .pickb.team:hover:enabled,.viewer .pickb.team:hover{--fall:linear-gradient(90deg,#0a124400 0,#0a124414 62px,#0a1244e0 98px,#0a1244e6 100%);background:var(--fall) padding-box,var(--kit) left top/150px 150px repeat padding-box,var(--frame) border-box}
+.pick label[style],.chips .plaque{--fall:linear-gradient(90deg,#0a124400 0,#0a124426 28px,#0a1244e6 52px,#0a1244f0 100%)}
+.plaque::before,.pickb.team::before,.pick label[style]::before{background:none}
+.chips .plaque{background-size:auto,110px 110px,auto}
+.flags{background:none}
+.flags a{padding:0 0 30px;gap:0;background:linear-gradient(90deg,#0003,#ffffff2e 18%,#0000 36%,#0002 62%,#ffffff24 82%,#0003),var(--kit) top/100% auto repeat-y}
+.flags .crest{margin:34px 0 30px}
+.flags span{display:grid;place-items:center;width:100%;flex:1;min-height:84px;padding:10px 6px 34px;margin-bottom:-30px;background:#0a1244ed;border-top:3px solid #ecbd52;text-shadow:none}
+.flags a{grid-template-rows:auto 1fr}
+.fr header{padding:18px 0 0;gap:14px;background:var(--kit) top/200px 200px}
+.fr header h3{width:100%;padding:10px 10px 12px;background:#0a1244ed;border-top:2px solid #ecbd5299;margin:0}
+.brief{background:linear-gradient(90deg,#0a124400 0,#0a124433 70px,#0a1244e6 170px,#0c1540 420px),var(--kit) left top/200px 200px repeat,#0c1540}
+.sq header{background:linear-gradient(90deg,#0a124400 0,#0a12441f 52px,#0a1244e6 104px,#0a1244f2 100%),var(--kit) left top/130px 130px repeat}
+.flags .crest,.fr .crest,.plaque .crest,.pickb .crest,.brief .crest{filter:drop-shadow(0 0 2px #0a1244) drop-shadow(0 4px 8px #000c)}
+@media(max-width:640px){.flags .crest{margin:18px 0 14px}.flags span{min-height:62px;padding:6px 3px 24px;margin-bottom:-18px}.flags a{padding-bottom:18px}}
+@media(min-width:821px) and (max-width:1080px){.board li>.plaque,.board li>.plaque:hover{--fall:linear-gradient(90deg,#0a124400 0,#0a124426 40px,#0a1244e6 72px,#0a1244f0 100%)}}

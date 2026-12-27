@@ -1,0 +1,150 @@
+# Architecture
+
+## One engine
+
+`Auction` in `packages/engine/src/engine.ts` holds the whole auction as plain JSON and changes it in two ways only:
+
+- `advance(ms)` moves auction time forward, runs the AI and resolves lots.
+- `act(actor, intent)` handles a request from an identified person and returns success, a refusal with a message, or a request for confirmation.
+
+Single player runs this class in the browser. Multiplayer runs it on the server and clients only send intents. Playback speed multiplies the time passed to `advance`, so the rules are identical at 1x, 4x and 15x. All randomness comes from a seeded generator inside the state, so the same seed and the same human actions replay the same auction.
+
+Money is always an integer number of lakh.
+
+## Decisions the brief left open
+
+| Topic | What the app does |
+|---|---|
+| Lot order | Official set order. After the last set, preparation for the acceleration round opens |
+| Skipped players | Stay available. Selecting their set or using Bring up puts them back on the block |
+| Skipping in the acceleration round | The player comes back once, after the approved order |
+| Pass | Final for that player. The server refuses any later bid from that franchise until the next player. Passing does not shorten the countdown |
+| Pass, when the player comes back | Kept if the host skips the player and brings them back in the same round. Cleared by a host reset of the lot, and in the acceleration round, where every franchise can bid again |
+| AI withdrawals | Recorded and shown as passes, with the reason. A franchise with no slot or purse shows as Cannot bid instead |
+| Reset, this lot | Clears the bids. During the result pause it also undoes the sale and refunds the purse |
+| Reset, whole auction | Returns to the lobby with starting purses. The audit log is kept |
+| Choosing a team | Offered only after a mode is chosen. Single player shows the teams at once. Hosts get a separate link for each team as soon as the room opens |
+| Team links | One seat per link. A link never displaces someone who already holds the team, and a new link cancels the old one |
+| Spectators | Can look at every team, assigned or not, and cannot take one |
+| Every squad full | The auction ends |
+| Wisher mode | AI off. Franchises nobody takes do not bid |
+
+## AI franchises
+
+For each role the AI compares what a balanced 25-player squad needs with what the franchise has (`needs` in `ai.ts`), and recomputes it from the squad every time, so each purchase shifts priorities. Before each lot it sets a ceiling from estimated value, need, personality, how many alternatives remain, missed targets and a budget that holds money back for other open roles. During the lot it deliberates, hesitates, bids or steps back, and logs why.
+
+Quality uses percentiles within the current pool, never fixed rupee amounts, which is how the same logic works for custom pools. Results of the real auction nudge estimated values and which franchises like which players. They do not decide outcomes.
+
+## Backdrop
+
+`scripts/backdrop.mjs` draws the festival backdrop (floodlights, twenty-petal rosettes, stumps, waves, confetti, gold dust) as three small SVG files. `backdrop.css` layers them behind the page. The art is at full strength only outside the 1400px content area. Moving confetti layers carry no mask, because that halves the frame rate, and they stand still for people who ask for reduced motion.
+
+## Anniversary finish
+
+`apps/web/src/anniversary/grand.css` loads last and holds the stadium lights, pennants, mode cards, buttons and the pitch footer. The header is sticky on every page and a browser test checks it. Team emblems are in `apps/web/src/ui/crest.tsx`: each is an original drawing of a landmark or craft from the franchise's home, not its logo. To use licensed logos, replace the drawing for each team there. Shared drawings (ball, wicket, bat, lamps) are symbols in `apps/web/index.html`.
+
+## Jersey banners
+
+`apps/web/src/ui/jersey.ts` draws one fabric per team from its IPL 2026 colours and kind of pattern, with no logos, sponsors or lettering. `kits.css` places them behind the emblems and fades them to navy behind text. Change a colour or shape in that one file and every banner follows.
+
+## Commentary
+
+`commentate` in `packages/engine/src/commentary.ts` compares two screen states and returns the lines for what changed. Each line is a list of recorded clips, and `apps/web/src/lib/voice.ts` plays them with Web Audio.
+
+- **Introductions.** Every lot opens with `INTRO` (4.8 seconds of auction time) during which the engine refuses bids from people and AI alike and the countdown does not move. Each player has one recorded sentence of 3 to 4.5 seconds: name, Indian or overseas, batting or bowling hand, main role. Hands come from the official list (`bats` and `bowls` in `players.csv`).
+- **Delivery.** The style follows measurements of two reference recordings of a live auctioneer: about one call a second when teams trade bids, long pauses when they do not, pitch swings of 11 to 14 semitones on prices, and pitch and level that climb towards the hammer. `STYLE` and `KINDS` in `scripts/commentary/record.py` hold the speed, pitch, swing and loudness for each kind of line. Only the style is copied. The voice is the speech model's own, not the reference speaker's.
+- **Calls.** Every bid is called at once with team and price, in changing order: "Mumbai at 8 crore 25", "8 crore 25, to Mumbai", "Thank you, Mumbai". Each price has three takes: measured, excited (big prices and long contests) and rapid (`Pace` measures the gaps between bids).
+- **First bids.** The first bid on a player uses one of the five `OPENERS`, picked at random ("Delhi takes the opening bid."). Every team has its own recording of each, and two players in a row never get the same one.
+- **Variety.** `vary` picks wording at random and never repeats either of the last two choices in a group.
+- **Sync.** A new bid fades out the call it has overtaken. AI teams never reply faster than 1.6 seconds. A browser test measures the delay.
+- **Closing.** `cues` lists what to say as the countdown runs: asking for other bids, then "Going once", "Going twice" and a last call. Every bid restarts the countdown, so these only come when bidding has stopped. The sale is hammer, a pause, buyer, then price, both read from the recorded result.
+- **One voice.** The clip list is built into the page and each recording's length is checked, so files kept from an older version are fetched again. The device voice is used only to introduce an uploaded player with no recording. After recording new clips, rebuild the web app.
+- The recordings are in `apps/web/public/commentary`, one MP3 per set, `p1` to `p4` for prices and `common.mp3`, with `index.json` giving each clip's position. They were made with Kokoro, an open (Apache 2.0) speech model. Nothing is sent to an outside service while playing.
+- Uploaded players in a custom pool have no recorded name. The device's own voice reads those lines if there is one. Otherwise the name is left out and shown in the caption.
+- Speech never holds up the auction. A newer price replaces one still waiting, and a result cuts off bid talk. Lines are shorter at 4x, and at 15x commentary is text only.
+- It is on by default, can be switched off, and affects only that device. Browsers need one tap or key press before they allow sound.
+
+To re-record after changing players or wording:
+
+```
+pip install kokoro-onnx soundfile
+node scripts/commentary/script.mjs > clips.json
+python3 scripts/commentary/record.py clips.json kokoro-v1.0.onnx voices-v1.0.bin work apps/web/public/commentary
+```
+
+The two model files are on the kokoro-onnx releases page on GitHub. Pronunciations are in `scripts/commentary/pronounce.txt`, one word and its phonetic spelling per line. Finished clips are reused only while their words are unchanged, so delete the work folder after editing a pronunciation.
+
+## Player photos
+
+`apps/web/src/lib/photo.ts` looks up a photo when a player comes on stage. Nothing is stored in the project.
+
+1. If the server has `PHOTO_URL`, that address is tried first. These pictures are shown as they are, cropped to the box.
+2. Otherwise the player's Wikipedia page is found. It must describe a cricketer, and the birth year must fit the player's age (or, with no age, the country must match), so a namesake is not shown. Only freely licensed pictures with a credit are used, and the credit appears at the top of the card.
+3. `face.ts` looks for one clear front-facing face, using the small pico detector (MIT) in `public/faces.bin`, and crops to head and shoulders. It finds faces and does not identify anyone. Side-on, distant and group pictures are turned down.
+4. Anything else, including being offline or a picture that fails to load, leaves the initials showing. They sit under the photo in the same 128 by 152 box, so the size never changes.
+
+Below 1081px wide the card has no player box, so nothing is looked up. The single-file preview may not load pictures from other sites and always shows initials.
+
+## Multiplayer
+
+- Clients connect to `/ws` and send a signed seat token first. Tokens are HMAC-signed and carry a version, so the host can revoke them.
+- Every message is validated and rate limited. Message ids only go up, so a resent bid is refused.
+- The server brings its clock to the current instant before handling a bid. Arrival order is therefore exact and nothing is accepted after zero.
+- Host actions carry the marker of the lot they were made on. A double click, or a click on a screen that is out of date, is refused.
+- After each change the server sends only the changed sections. Tests hold these under 4 KB. A client receives the full state once, when it connects.
+- The AI seed is hidden from shared rooms until the auction ends, because it could be used to work out AI ceilings.
+
+SQLite stores the room state plus participants, invitations, custom pools, results, bids and audit rows. After a restart a live room comes back paused, with the same seats, and the host resumes it.
+
+## Limits
+
+One server process owns each room in memory. A single process handles many rooms, but running several processes needs routing by room code.
+
+## Team colours during bidding
+
+`apps/web/src/ui/wash.tsx` paints the page and the player card in the highest bidder's colour, taken from `data/official/franchises.json`. Each change fades a new layer in over the old one, so only opacity animates. Changes are at least 350 ms apart, so a fast bidding war never flashes, and the latest bid always wins. The card uses a darker shade of the same colour so its text stays readable. On the sold screen the green graphic is fixed and only the winner's banner (`.v-to` in `live.css`) takes the team colour. After changing a team's `color` or `ink`, run `node scripts/build-data.mjs`; a unit test checks that the two are readable together.
+
+## Spectators and viewer links
+
+`apps/web/src/screens/watch.tsx` is the only screen a spectator gets. It is built without bidding, host or management controls, and shows live auction information, subtitles, a separate voice switch and volumes, and one Leave auction button. Spectators who join by room code, people on a viewer link and the host's own preview all use it.
+
+| Where the auction runs | Viewer link | Who carries the feed |
+| --- | --- | --- |
+| Multiplayer room | `/watch/CODE?token=…` | The room itself (`Room.watch`) |
+| Single player, with the server | `/watch/CODE?token=…` | `Relay` in `packages/server/src/relay.ts`, fed by the host's browser |
+| Single player, inside Claude | `…/artifact/ID#watch-code` | The artifact's live room (`viaClaude` in `share.ts`, `roomwatch.ts`) |
+| Standalone HTML file | None | Only the preview on the same screen |
+
+- **Read-only by construction.** A viewer holds no seat. `app.ts` answers a viewer's ping and request for finished results, and refuses everything else before it reaches an auction. In Claude, the platform lets only the artifact's owner and editors send; a viewer can only ask for the picture again.
+- **Links.** Server links are signed, are removed from the address bar on opening, and stop working when the host replaces them. The same link works again after a reload or a server restart.
+- **Hidden from viewers.** The random seed (it would reveal the AI teams' limits), the audit log and host actions.
+- **Staying in step.** The host sends what changed, a clock message every one to two seconds, and the whole picture to newcomers or anyone who missed a message. If the host drops out, viewers see the auction paused until they return.
+
+`LSG`'s shield is filled with artwork (`#lsg-art` in `index.html`) in place of a flat colour. `ART` in `crest.tsx` lists such teams.
+
+## Late bids
+
+In about 40% of sales, a bid lands after "going once". `mayLurk` in `engine.ts` lets the last AI challenger go quiet, still shown as in, and `strike` places its bid at a random moment before the hammer. A team may also be tempted by a player it had judged slightly too dear (`tempt`), or go 10% past its limit once. Purse, squad and pass rules apply as usual, and the bid restarts the countdown. `LATE` sets how often teams try; `late.test.ts` plays full auctions at every countdown length and fails if the result drifts from 33 to 48%. Any bid after "going once", a person's included, is marked `late`, which adds the badge and the auctioneer's surprised line.
+
+## Sizing
+
+`anniversary/fit.css` sizes the bidding card and the sold screen from their own box with container queries, so they fit any window shape. On the sold screen everything is measured in `--u`, taken from the tighter of height and width. The striped panel takes its size from the logo inside it, whatever the logo's proportions, and repeats its pattern a whole number of times.
+
+## Voice in the one-file version
+
+App previews can block pages from fetching `data:` addresses, which silenced the packed recordings. `packed()` in `platform.ts` unpacks them in the page.
+
+`anniversary/blend.css` gives Lucknow a gradient in place of a flat colour, from its stripe blue into its base red, on the page, player card, highest bid and sold banner. To give another team one, add a `[data-kit=ID]` rule with `--blend` and `--blend-deep`; a unit test checks that text stays readable along the whole of Lucknow's.
+
+The highest bid, amount and team name are pure white for every team, during bidding and when sold. `band()` in `ui/wash.tsx` sets the strip behind them: the team colour as it is when white reads at 4.5:1 or better on it, otherwise a deeper shade. Chennai, Hyderabad and Rajasthan are listed in `PLAIN`: the exact official colour with plain white text, by the owner's choice. White on them measures 1.5:1, 3.2:1 and 3.9:1, below the 4.5:1 of WCAG AA. The sold outline uses the same colour. No line is drawn above the strip. When a player is sold the card has one outline on all four sides in the winner's colour (`rim()`), drawn over the content so nothing covers it.
+
+## Audiences of any size
+
+**View Auction** gives the link. In single player, opening it starts sharing. In a room, the host opening it creates the link, and from then on every participant gets the same link from the same button. Only the host can replace it. Nobody approves viewers, and they can arrive before the start or at any point after it. `POST /api/rooms/CODE/watch` gives the same access to someone who has only the room code.
+
+`packages/server/src/audience.ts` carries the feed for rooms and shared single-player auctions, with no limit in the code:
+
+1. **Live connections.** An update is turned into bytes once and sent in slices of 1,000. A viewer whose line stalls is skipped, then given the whole picture once it clears.
+2. **Cached feed.** `GET /api/watch/CODE/state` is one small answer, rebuilt at most once a second and the same for everybody, with cache headers. `PollWatch` uses it when the server is at its live connection limit (`LIVE_VIEWERS`, it closes with 4006) or the viewer's network blocks live connections. It runs one to two seconds behind.
+
+`node scripts/load.mjs 5000` measures it after `npm run build`. The auction itself still runs in one server process; only the audience scales out.

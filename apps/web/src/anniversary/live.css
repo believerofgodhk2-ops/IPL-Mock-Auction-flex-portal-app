@@ -1,0 +1,33 @@
+/* The highest bidder's colour behind the auction, and the winner's banner on the sold screen. */
+.wash{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;contain:strict}
+.wash i{position:absolute;inset:0;opacity:.94;animation:washin .5s ease-out backwards;background:linear-gradient(112deg,#0000 12%,#ffffff24 20%,#0000 29%,#0000 40%,#ffffff1a 47%,#0000 55%,#0000 70%,#ffffff24 79%,#0000 88%),linear-gradient(180deg,#0000 45%,#0006 100%),var(--blend,none),var(--t)}
+.wash i.off{opacity:0;animation:washout .5s ease-in}
+.wash i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#fff0 30%,#ffffff59 50%,#fff0 70%);transform:translateX(100%);animation:washsweep .7s ease-out}
+@keyframes washin{from{opacity:0}}
+@keyframes washout{from{opacity:.94}}
+@keyframes washsweep{from{transform:translateX(-100%)}}
+.wash.in-lot{position:absolute;z-index:-1;border-radius:inherit}
+.wash.in-lot i{opacity:1;background:linear-gradient(180deg,#0000 30%,#0007 100%),var(--blend-deep,none),var(--deep)}
+.wash.in-lot i.off{opacity:0}
+.wash.in-lot i::after{display:none}
+.lot{isolation:isolate}
+/* Text beside the controls gets its own plate, because the page behind can now be yellow. */
+.stage-bar{max-width:1400px;margin:14px auto 14px;padding:8px 14px!important;border-radius:14px;background:#0a1140;box-shadow:inset 0 0 0 1px #ecbd5259}
+@media(max-width:1440px){.stage-bar{margin-inline:20px}}
+@media(max-width:560px){.stage-bar{margin:8px 12px}}
+
+.stage .caption{background:#0a1140}
+
+.mini.good{padding:0;display:flex;align-items:stretch;overflow:hidden;background:var(--blend,none),var(--band);color:#fff}
+.mini.good b{display:grid;place-items:center;padding:12px 14px;background:#0d6b41;color:#fff}.mini.good span{padding:12px 16px}
+@media(prefers-reduced-motion:reduce){.wash i,.wash i.off{animation:none}.wash i::after{display:none}}
+/* The confetti behind is hidden by the wash, so it rests while a team leads. */
+body:has(.wash i) .backdrop i::before{animation-play-state:paused}
+@media(max-height:820px) and (min-width:561px){.stage-bar{margin-block:6px 8px;padding-block:3px!important}.stage{gap:10px}.left{gap:10px}.lot-main{padding-block:4px 8px}.who{gap:5px}}
+
+/* Spectator view and viewer links */
+.watchtag{background:#ecbd52;color:#1c1300;font-weight:700;white-space:nowrap}
+.linkbox{display:flex;gap:10px;flex-wrap:wrap}.linkbox input{flex:1 1 240px;min-width:0}
+.viewlink{display:grid;gap:10px;justify-items:start}.viewlink .linkbox,.viewlink .note,.viewlink>p{width:100%;margin:0}
+.vol{display:grid;gap:6px}.vol input{width:100%;height:44px;accent-color:#ecbd52;padding:0}
+.wpurses{list-style:none;margin:0;padding:0;display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}.wpurses li{display:flex;align-items:center;gap:12px}.wpurses small{display:block}

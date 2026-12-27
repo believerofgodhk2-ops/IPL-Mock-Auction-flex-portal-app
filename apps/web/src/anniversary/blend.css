@@ -1,0 +1,17 @@
+/* Team backgrounds that are a blend and not one flat colour. Lucknow runs from the blue of its jersey stripes (#173a94) into its
+   base red (#d61f35). The steps between are chosen so white text stays readable all the way across. The same blend is used for the
+   page, the player card, the highest bid and the sold banner. --blend is reset for every team, so it never leaks into another. */
+[data-kit]{--blend:none;--blend-deep:none}
+[data-kit=LSG]{--blend:linear-gradient(var(--dir,90deg),#173a94 0%,#1f3990 14%,#50307d 38%,#902563 62%,#c02043 82%,#d61f35 100%);--blend-deep:linear-gradient(var(--dir,90deg),#122d74 0%,#182c70 14%,#3e2561 38%,#6f1c4c 62%,#931833 82%,#a31727 100%)}
+.wash i[data-kit]{--dir:112deg}
+/* The highest bid is pure white for every team. Chennai, Hyderabad and Rajasthan use their exact official
+   colour, with no shading (--foot) and no edge on the letters. */
+.lot .paddle{background:var(--blend,none),var(--band);box-shadow:inset 0 -30px 40px -30px var(--foot,#0006)}
+.lot .paddle :is(.hb,.price,.leader,.leader small),.verdict.sold .v-to :is(.v-team,.v-price){color:#fff;text-shadow:none}
+/* Sold: one unbroken outline in the winner's colour, drawn inside the card and over everything in it, so nothing can cover or cut it. */
+.lot.is-sold{box-shadow:0 0 0 2px #0a1244b3,0 24px 60px -16px #000}
+.lot.is-sold::after{content:"";position:absolute;inset:0;z-index:6;border:5px solid var(--rim);border-radius:inherit;pointer-events:none}
+/* On the sold banner the stripes melt into the blend, with no dividing line. */
+.v-to[data-kit=LSG] .v-kit{background:none;border:0;position:relative;isolation:isolate}
+.v-to[data-kit=LSG] .v-kit::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--kit) center/auto calc(var(--u)*19) round;-webkit-mask:linear-gradient(90deg,#000 45%,#0000);mask:linear-gradient(90deg,#000 45%,#0000)}
+@container sold (max-aspect-ratio:13/10){.v-to[data-kit=LSG]{--dir:180deg}.v-to[data-kit=LSG] .v-kit::before{-webkit-mask:linear-gradient(180deg,#000 50%,#0000);mask:linear-gradient(180deg,#000 50%,#0000)}}
