@@ -15,6 +15,20 @@ export type Heat = 0 | 1 | 2
 export type LineKind = 'intro' | 'open' | 'bid' | 'pass' | 'warn' | 'result' | 'event'
 export interface Part { clip: string; text: string; pause?: number }
 export interface Line { kind: LineKind; heat: Heat; text: string; parts: Part[]; /** Shorter version for 4x playback. */ brief: Part[]; then?: Part[] }
+/** Where each recording is, and how long it lasts. From commentary/index.json. */
+export type Clips = Record<string, [file: string, start: number, seconds: number]>
+export interface Plan { /** Recordings in order, with when each starts, in seconds. */ clips: { id: string; at: number }[]; rate: number; ms: number }
+const find = (p: Part, clips: Clips): string[] | null => { for (const opt of p.clip.split('|')) { const ids = opt.split('+'); if (opt && ids.every(i => clips[i])) return ids } return null }
+/**
+ * Lays a line out as recordings on a timeline. The auction uses it to know how long a line takes and every device uses it to play the
+ * line, so they always agree. Calls sit closer together as the bidding heats up. Speed barely changes, because it would move her pitch too.
+ */
+export function plan(parts: Part[], l: { kind: LineKind; heat: Heat }, speed: number, clips: Clips): Plan {
+  const rate = [1, 1, 1.01][l.heat]! * (speed > 1 ? 1.12 : 1), gap = [0.05, 0.02, -0.02][l.heat]!, out: Plan['clips'] = []; let at = 0
+  if (l.kind === 'intro' && !find(parts[0]!, clips)) return { clips: [], rate, ms: 600 + parts.reduce((n, p) => n + p.text.length, 0) * 65 } // an uploaded player: the device reads the name
+  for (const p of parts) { const ids = find(p, clips); ids?.forEach((id, i) => { out.push({ id, at }); at += clips[id]![2] / rate + (i === ids.length - 1 && p.pause ? p.pause / 1000 / speed : gap) }) }
+  return { clips: out, rate, ms: Math.round(at * 1000) }
+}
 export interface Cast { info: Record<string, PlayerInfo> }
 
 /** Reads the speed of the bidding from when bids arrive, so the call quickens and settles with the room. */

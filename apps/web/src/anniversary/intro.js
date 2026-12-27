@@ -44,7 +44,7 @@ window.introScore=(c,dest,t0)=>{
   hiss('bandpass',1.1,[[OUT-.15,500],[OUT+.3,4200],[OUT+.75,600]],[[OUT-.15,.004],[OUT+.2,.4],[OUT+.75,Z]]);
 };
 
-const finish=()=>{if(done)return;done=true;timers.forEach(clearTimeout);box.remove();root.inert=false;removeEventListener('keydown',key,true);
+const finish=()=>{if(done)return;done=true;try{sessionStorage.setItem('auction:in','1')}catch{}timers.forEach(clearTimeout);box.remove();root.inert=false;removeEventListener('keydown',key,true);
   const c=ctx;if(c)setTimeout(()=>c.close().catch(()=>{}),1500);
   root.querySelector('.brand')?.focus({preventScroll:true});document.activeElement?.blur()};
 const skip=()=>{if(ctx)ctx.suspend().catch(()=>{});finish()};
@@ -65,7 +65,9 @@ const start=async sound=>{if(box.classList.contains('go'))return;go.disabled=mut
   timers.push(setTimeout(()=>{root.inert=false;box.classList.add('out')},(lag+OUT)*1000),setTimeout(finish,(lag+LENGTH)*1000));
   box.addEventListener('click',skip)};
 // A viewer link opens straight into the auction.
-if(/^\/watch\//.test(location.pathname)||/^#watch-/.test(location.hash))box.remove();else{
+// So does a refresh, which goes back to the page that was open. The home page plays it again after half an hour away.
+let again=false;try{const p=sessionStorage.getItem('auction:path'),left=Number(sessionStorage.getItem('auction:left')||0);const n=performance.getEntriesByType('navigation')[0];again=!(self===top&&n&&n.type==='navigate')&&!!sessionStorage.getItem('auction:in')&&!!p&&(p!=='/'||Date.now()-left<18e5)}catch{}
+if(again||/^\/watch\//.test(location.pathname)||/^#watch-/.test(location.hash))box.remove();else{
 box.hidden=false;root.inert=true;
 go.addEventListener('click',e=>{e.stopPropagation();start(true)});
 mute.addEventListener('click',e=>{e.stopPropagation();start(false)});

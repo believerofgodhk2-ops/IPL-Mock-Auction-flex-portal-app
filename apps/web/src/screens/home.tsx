@@ -4,6 +4,7 @@ import { Auction } from '@auction/engine'
 import heroArt from '../anniversary/hero.html?raw'
 import { Btn, Crest, rolesText, useUi } from '../ui/ui.tsx'
 import { api, load, MULTIPLAYER, pref } from '../lib/platform.ts'
+import { useKept } from '../lib/keep.ts'
 import { CARRIER } from '../lib/share.ts'
 import { officialPool, type HistoryItem, type SavedLocal } from '../lib/session.ts'
 
@@ -37,7 +38,7 @@ export function FranchiseCard({ d, id }: { d: OfficialData; id: TeamId }) {
 }
 
 export function Home({ d, go }: { d: OfficialData; go: (p: string, s?: unknown) => void }) {
-  const [cur, setCur] = useState<SavedLocal>(), [hist, setHist] = useState<HistoryItem[]>([]), [mode, setMode] = useState(''), [pool, setPool] = useState<'official' | 'custom'>('official')
+  const [cur, setCur] = useState<SavedLocal>(), [hist, setHist] = useState<HistoryItem[]>([]), [mode, setMode] = useKept('mode', ''), [pool, setPool] = useKept<'official' | 'custom'>('pool', 'official')
   useEffect(() => { void load<SavedLocal>('current').then(setCur); void load<HistoryItem[]>('history').then(h => setHist(h ?? [])) }, [])
   const q = pool === 'custom' ? 'pool=custom' : ''
   /** One mode is open at a time. Its options sit in a panel that stays hidden until the mode is selected. */

@@ -51,6 +51,10 @@ Quality uses percentiles within the current pool, never fixed rupee amounts, whi
 
 `commentate` in `packages/engine/src/commentary.ts` compares two screen states and returns the lines for what changed. Each line is a list of recorded clips, and `apps/web/src/lib/voice.ts` plays them with Web Audio.
 
+**One auctioneer per auction.** `Caller` (`packages/engine/src/caller.ts`) runs beside the engine: on the server for rooms, in the host's browser for single player. It chooses every line, works out how long it takes from the lengths of the recordings (`plan`), and puts it in the shared view as `say`. Hosts, bidders and viewers all receive it like any other change and play it as it is, so nobody hears different words. `cut` marks a line that overtakes the one before. A device that joins in the middle of a line starts at the right place. Cached viewers play each line 1.6 seconds after it was said, which keeps the gaps between lines right.
+
+**The hammer call is always finished.** While a result is being called, `Caller.tick` keeps `resultLeft` above the time the call still needs plus 1.2 seconds, so the next player cannot come up early. Results stay at least 6.8 seconds. In single player the browser also waits if its own sound started late. With the voice off and nobody watching, 4x playback does not wait. A host who presses Next player moves on at once.
+
 - **Introductions.** Every lot opens with `INTRO` (4.8 seconds of auction time) during which the engine refuses bids from people and AI alike and the countdown does not move. Each player has one recorded sentence of 3 to 4.5 seconds: name, Indian or overseas, batting or bowling hand, main role. Hands come from the official list (`bats` and `bowls` in `players.csv`).
 - **Delivery.** The style follows measurements of two reference recordings of a live auctioneer: about one call a second when teams trade bids, long pauses when they do not, pitch swings of 11 to 14 semitones on prices, and pitch and level that climb towards the hammer. `STYLE` and `KINDS` in `scripts/commentary/record.py` hold the speed, pitch, swing and loudness for each kind of line. Only the style is copied. The voice is the speech model's own, not the reference speaker's.
 - **Calls.** Every bid is called at once with team and price, in changing order: "Mumbai at 8 crore 25", "8 crore 25, to Mumbai", "Thank you, Mumbai". Each price has three takes: measured, excited (big prices and long contests) and rapid (`Pace` measures the gaps between bids).
@@ -61,7 +65,7 @@ Quality uses percentiles within the current pool, never fixed rupee amounts, whi
 - **One voice.** The clip list is built into the page and each recording's length is checked, so files kept from an older version are fetched again. The device voice is used only to introduce an uploaded player with no recording. After recording new clips, rebuild the web app.
 - The recordings are in `apps/web/public/commentary`, one MP3 per set, `p1` to `p4` for prices and `common.mp3`, with `index.json` giving each clip's position. They were made with Kokoro, an open (Apache 2.0) speech model. Nothing is sent to an outside service while playing.
 - Uploaded players in a custom pool have no recorded name. The device's own voice reads those lines if there is one. Otherwise the name is left out and shown in the caption.
-- Speech never holds up the auction. A newer price replaces one still waiting, and a result cuts off bid talk. Lines are shorter at 4x, and at 15x commentary is text only.
+- Speech never holds up the bidding. A newer price replaces one still waiting, and a result cuts off bid talk. Lines are shorter at 4x, and at 15x commentary is text only.
 - It is on by default, can be switched off, and affects only that device. Browsers need one tap or key press before they allow sound.
 
 To re-record after changing players or wording:
@@ -148,3 +152,11 @@ The highest bid, amount and team name are pure white for every team, during bidd
 2. **Cached feed.** `GET /api/watch/CODE/state` is one small answer, rebuilt at most once a second and the same for everybody, with cache headers. `PollWatch` uses it when the server is at its live connection limit (`LIVE_VIEWERS`, it closes with 4006) or the viewer's network blocks live connections. It runs one to two seconds behind.
 
 `node scripts/load.mjs 5000` measures it after `npm run build`. The auction itself still runs in one server process; only the audience scales out.
+
+## Refreshing
+
+`apps/web/src/lib/keep.ts` remembers the open page, its scroll position and the choices on it (`useKept`) in `sessionStorage`, so they last for the tab and a new tab starts fresh. `intro.js` skips the opening on a refresh. As a page closes, `LocalSession.hide` writes the whole auction, clock included, and `reopen` carries on from it without pausing. A copy also goes to IndexedDB every 1.5 seconds while things change, in case the browser is killed. Rooms and viewers reconnect to the server and get the current picture. Browsers may ask for one tap before sound plays again after a refresh.
+
+## Sold and unsold
+
+`ui/finale.tsx` draws the stage around a result (fireworks and streamers, or dust, ash and embers) on one canvas behind the words. `finale.css` has the lights and the movement. `HIT` and `FALL` are the moments the hammer and the word land, and `sound.ts` uses the same ones. Neither file changes the logo, fonts, names or banner. People who ask for reduced motion get the still picture.

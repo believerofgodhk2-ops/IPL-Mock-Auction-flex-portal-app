@@ -1,7 +1,9 @@
-import { switchedOn, type Line, type Part } from '@auction/engine/commentary'
+import { plan, switchedOn, type Clips, type Line } from '@auction/engine/commentary'
+import type { Say } from '@auction/engine/caller'
 import { EMBED, mobileApp, packed, pref } from './platform.ts'
 
 /**
+ * Plays the lines the auction sends (packages/engine/src/caller.ts). It never chooses words, so everybody hears the same call.
  * Speaks commentary from recordings that ship with the app, so it works on devices with no voice of their own.
  * The list of clips is built into the page, so it always belongs to the code using it, and every recording is checked against it.
  * The device's own voice is used for one thing only: introducing an uploaded player whose name was never recorded.
@@ -9,11 +11,10 @@ import { EMBED, mobileApp, packed, pref } from './platform.ts'
 declare const __VOICE_INDEX__: Index
 const INDEX = __VOICE_INDEX__
 const ENDS: Record<string, number> = {}; for (const [f, start, secs] of Object.values(INDEX.clips)) ENDS[f] = Math.max(ENDS[f] ?? 0, start + secs)
-interface Index { v: string; files: string[]; clips: Record<string, [file: string, start: number, seconds: number]> }
+interface Index { v: string; files: string[]; clips: Clips }
 export type VoiceState = 'loading' | 'tap' | 'ready' | 'failed'
 const base = new URL(EMBED ? 'commentary/' : '/commentary/', document.baseURI).href
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis
-const RANK: Record<Line['kind'], number> = { pass: 0, open: 1, bid: 1, warn: 1, intro: 2, event: 2, result: 3 }
 
 /** Adds a touch of the auction room. Loudness is left alone, so quiet suspense and loud hammer calls stay as recorded. */
 function hall(c: AudioContext): GainNode {
@@ -30,7 +31,7 @@ class Voice {
   /** The line being spoken right now, so subtitles keep time with the voice. */
   get speaking() { return this.now }
   private ctx: AudioContext | null = null; private index = INDEX; private bufs = new Map<string, Promise<AudioBuffer | null>>();
-  private queue: Line[] = []; private now: Line | null = null; private turn = 0; private speed = 1; private playing: AudioBufferSourceNode[] = []; private room: GainNode | null = null; private line: GainNode | null = null; private ends = 0; private later = 0; private fs = new Set<() => void>()
+  private queue: Say[] = []; private now: Say | null = null; private turn = 0; private missed: { say: Say; t: number } | null = null; private playing: AudioBufferSourceNode[] = []; private room: GainNode | null = null; private line: GainNode | null = null; private fs = new Set<() => void>()
   subscribe = (f: () => void) => { this.fs.add(f); return () => { this.fs.delete(f) } }
   private tell(s = this.state) { this.state = s; for (const f of this.fs) f() }
   constructor() { for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, () => { if (this.on && this.ctx?.state !== 'running') this.wake() }, true) }
@@ -39,7 +40,7 @@ class Voice {
   private wake() {
     try { this.ctx ??= new AudioContext({ sampleRate: 24_000 }) } catch { return this.tell('failed') }
     try { const a = (navigator as { audioSession?: { type: string } }).audioSession; if (a) a.type = 'playback' } catch { /* older phones */ } // iPhones otherwise mute the page with the ring switch
-    const c = this.ctx; this.room ??= hall(c); c.onstatechange = () => { this.settle(); if (c.state === 'running') void this.next() }
+    const c = this.ctx; this.room ??= hall(c); c.onstatechange = () => { this.settle(); if (c.state === 'running') this.catchUp() }
     void c.resume().then(() => this.load()).catch(() => {})
   }
   private settle() { this.tell(this.ctx?.state === 'running' ? 'ready' : 'tap') }
@@ -66,67 +67,54 @@ class Voice {
   /** Downloads the remaining sets quietly so the installed app has them offline. */
   private async fetchAll() { if (EMBED || !navigator.serviceWorker?.controller || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return; for (const f of this.index.files) { if (!this.on) return; await fetch(this.url(f)).then(r => r.blob()).catch(() => {}) } }
 
-  set(v: boolean) { this.on = v; pref.set('commentary', v ? null : '0'); if (v) { this.wake(); void this.load(); this.say([switchedOn()], 1) } else this.stop(); this.tell() }
+  set(v: boolean) { this.on = v; pref.set('commentary', v ? null : '0'); if (v) { this.wake(); void this.load(); const l: Line = switchedOn(); this.hear({ ...l, n: 0, speed: 1, at: 0, ms: 900, cut: true }) } else this.stop(); this.tell() }
   level(v: number) { this.volume = v; pref.set('voiceVolume', String(v)); if (this.room) this.room.gain.value = 0.9 * v; this.tell() }
   /** Fetches and decodes what the next few lines need, while the introduction plays. */
   warm(base: number, set: string) { if (this.on && this.ctx?.state === 'running') for (const f of ['common', base < 200 ? 'p1' : 'p2', base < 200 ? 'p2' : 'p3', set]) if (this.index.files.includes(f)) void this.file(f) }
-  /** Always the current price: a new bid replaces anything waiting and cuts off the call it has overtaken. */
-  say(lines: Line[], speed: number) {
-    this.speed = speed
-    if (!this.on || speed > 4) return
+  /** Whether the hammer call is still being heard on this device. */
+  get hammering() { return this.now?.kind === 'result' || this.queue.some(q => q.kind === 'result') }
+  /** Plays a line as sent. `skip` is how much of it has already gone by, for people who join in the middle. */
+  hear(say: Say, skip = 0) {
+    if (skip < 500) skip = 0 // barely begun, so it is heard whole
+    if (!this.on || say.speed > 4) return
     if (mobileApp && this.ctx?.state !== 'running') this.wake() // the apps may play sound without a tap first
     void this.load()
-    for (const l of lines) {
-      clearTimeout(this.later)
-      const r = RANK[l.kind]
-      if (l.kind === 'intro') this.queue = [] // bidding opens on time, so an introduction never waits
-      this.queue = this.queue.filter(q => RANK[q.kind] > r || (r >= 2 && RANK[q.kind] >= 2 && q.kind !== l.kind))
-      if (l.kind === 'pass' && (this.now || this.queue.length)) continue
-      this.queue.push(l)
-      const cur = this.now
-      const stale = !!cur && r === 1 && RANK[cur.kind] <= 1 && !!this.ctx && this.ends - this.ctx.currentTime > 0.15
-      if (cur && (stale || l.kind === 'intro' || (r >= 2 && (RANK[cur.kind] < 2 || (cur.kind === 'intro' && l.kind !== 'event'))))) this.cut()
-    }
-    void this.next()
+    if (this.ctx?.state !== 'running') { this.missed = { say, t: performance.now() - skip }; return }
+    if (say.cut) this.stop()
+    this.queue = [...this.queue.filter(q => q.kind === 'result'), say]; void this.next(skip)
   }
-  stop() { this.queue = []; this.cut() }
+  /** Sound has just been allowed: joins the line in progress at the right moment. */
+  private catchUp() { const m = this.missed; this.missed = null; if (!m || !this.on) return; const gone = performance.now() - m.t; if (gone < m.say.ms - 300) this.hear({ ...m.say, cut: true }, gone) }
+  /** Bids and calls stop at once. The hammer call is always finished. */
+  pause() { if (this.now?.kind === 'result') this.queue = []; else this.stop() }
+  stop() { this.queue = []; this.missed = null; if (this.now) this.cut() }
   private cut() {
-    this.turn++; this.now = null; clearTimeout(this.later)
+    this.turn++; this.now = null
     const t = this.ctx?.currentTime ?? 0; if (this.line) { this.line.gain.setValueAtTime(1, t); this.line.gain.linearRampToValueAtTime(0, t + 0.03) } // a quick fade, so an interrupted word never clicks
     for (const s of this.playing) { s.onended = null; try { s.stop(t + 0.04) } catch { /* not started */ } }
     this.playing = []; synth?.cancel()
   }
 
-  private find(p: Part): string[] | null { for (const opt of p.clip.split('|')) { const ids = opt.split('+'); if (opt && ids.every(i => this.index.clips[i])) return ids } return null }
-  private async next() {
-    if (this.now || !this.queue.length || !this.on) return
-    if (this.ctx?.state !== 'running') { this.queue = this.queue.slice(-1); return }
-    const l = (this.now = this.queue.shift()!), turn = ++this.turn, all = this.speed > 1 ? l.brief : l.parts
-    if (l.kind === 'intro' && !this.find(all[0]!) && synth?.getVoices().length) return this.device(this.words(l), turn)
-    const parts = all.filter(p => this.find(p)), found = parts.map(p => this.find(p)) // an uploaded name is left out rather than read in another voice
-    const ids = found.flatMap(f => f ?? []), rests = found.flatMap((f, i) => (f ?? []).map((_, j) => j === f!.length - 1 ? (parts[i]!.pause ?? 0) / 1000 : 0)), clips = ids.map(i => this.index.clips[i]!), files = [...new Set(clips.map(c => c[0]))], got = await Promise.all(files.map(f => this.file(f)))
+  private async next(skip = 0) {
+    if (this.now || !this.queue.length || !this.on || this.ctx?.state !== 'running') return
+    const l = (this.now = this.queue.shift()!), turn = ++this.turn, all = plan(l.parts, l, l.speed, this.index.clips)
+    if (l.kind === 'intro' && !all.clips.length) return synth?.getVoices().length ? this.device(l.text, turn, l.speed) : this.done(turn)
+    const files = [...new Set(all.clips.map(c => this.index.clips[c.id]![0]))], got = await Promise.all(files.map(f => this.file(f)))
     if (turn !== this.turn) return
     this.tell()
-    // Closer together as the bidding heats up. Speed barely changes, because it would move her pitch too.
-    const rate = [1, 1, 1.01][l.heat]! * (this.speed > 1 ? 1.12 : 1) * (0.995 + Math.random() * 0.01), gap = [0.05, 0.02, -0.02][l.heat]!, c = this.ctx, out = (this.line = c.createGain()); out.connect(this.room!)
-    let at = c.currentTime + 0.01
-    this.playing = clips.flatMap(([f, start, secs], i) => { const b = got[files.indexOf(f)]; if (!b) return []; const n = c.createBufferSource(); n.buffer = b; n.playbackRate.value = rate; n.connect(out); n.start(at, Math.max(0, start - 0.02), secs + 0.06); at += secs / rate + (rests[i] ? rests[i]! / this.speed : gap); return [n] })
-    this.ends = at
-    const end = () => {
-      if (turn !== this.turn) return
-      this.now = null; this.playing = []
-      const more = l.then; if (more && this.speed === 1 && !this.queue.length) this.later = window.setTimeout(() => { if (!this.now && !this.queue.length && this.on) { this.queue.push({ ...l, parts: more, brief: more, then: undefined }); void this.next() } }, [900 + Math.random() * 900, 450 + Math.random() * 300, 80][l.heat])
-      void this.next()
-    }
-    if (this.playing.length) this.playing.at(-1)!.onended = end; else end()
+    const c = this.ctx, out = (this.line = c.createGain()), t0 = c.currentTime + 0.01 - skip / 1000; out.connect(this.room!)
+    this.playing = all.clips.flatMap(({ id, at }) => {
+      const [f, start, secs] = this.index.clips[id]!, b = got[files.indexOf(f)], late = c.currentTime - (t0 + at), gone = late > 0.05 ? late * all.rate : 0; if (!b || gone > secs - 0.1) return []
+      const n = c.createBufferSource(); n.buffer = b; n.playbackRate.value = all.rate; n.connect(out); n.start(Math.max(c.currentTime, t0 + at), Math.max(0, start - 0.02) + gone, secs + 0.06 - gone); return [n]
+    })
+    if (this.playing.length) this.playing.at(-1)!.onended = () => this.done(turn); else this.done(turn)
   }
-  private words(l: Line) { return (this.speed > 1 ? l.brief : l.parts).map(p => p.text).join(' ') }
-  private device(text: string, turn: number) {
-    const done = () => { if (turn !== this.turn) return; clearTimeout(guard); this.now = null; void this.next() }, guard = setTimeout(() => { if (turn === this.turn) { this.cut(); void this.next() } }, 3000 + text.length * 110) // some browsers never report the end
-    if (!synth) return done()
-    const u = new SpeechSynthesisUtterance(text), vs = synth.getVoices(), v = ['en-IN', 'en-GB', 'en'].map(c => vs.find(x => x.lang.replace('_', '-').startsWith(c))).find(Boolean)
+  private done(turn: number) { if (turn !== this.turn) return; this.now = null; this.playing = []; void this.next() }
+  private device(text: string, turn: number, speed: number) {
+    const done = () => { if (turn !== this.turn) return; clearTimeout(guard); this.done(turn) }, guard = setTimeout(() => { if (turn === this.turn) { this.cut(); void this.next() } }, 3000 + text.length * 110) // some browsers never report the end
+    const u = new SpeechSynthesisUtterance(text), vs = synth!.getVoices(), v = ['en-IN', 'en-GB', 'en'].map(c => vs.find(x => x.lang.replace('_', '-').startsWith(c))).find(Boolean)
     if (v) u.voice = v
-    u.lang = v?.lang ?? 'en-IN'; u.rate = this.speed > 1 ? 1.35 : 1.08; u.onend = done; u.onerror = done; synth.speak(u)
+    u.lang = v?.lang ?? 'en-IN'; u.rate = speed > 1 ? 1.35 : 1.08; u.onend = done; u.onerror = done; synth!.speak(u)
   }
 }
 export const voice = new Voice()

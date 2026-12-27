@@ -5,6 +5,7 @@ import { claude, sleep, unpack, type Room, type RoomMsg } from './share.ts'
 /** Watches an auction shared from the artifact. It can ask for the picture again and nothing else. */
 export class RoomWatch extends Far implements Session {
   kind = 'remote' as const
+  /** Host clock minus this one. Used for speech only. */ private skew = 0; override now() { return Date.now() + this.skew }
   waiting = 'Looking for the auction.'; listeners: () => void = () => {}
   private room: Room | null = null; private off: (() => void)[] = []; private next = 0; private whole = false; private asks = 0; private parts: string[] = []; private rec: Records | null = null; private dead = false; private heard = 0; private watchdog: ReturnType<typeof setInterval>; private d: OfficialData; private work: Promise<unknown> = Promise.resolve()
   constructor(d: OfficialData, code: string) { super(); this.d = d; this.watchdog = setInterval(() => this.check(), 1000); void this.open(code) }
@@ -26,7 +27,7 @@ export class RoomWatch extends Far implements Session {
     this.parts.push(m.d); if (m.i < m.of - 1) return
     this.next = m.n + 1; const x = (await unpack(this.parts.join(''))) as RoomMsg; this.heard = Date.now()
     if (x.t === 'full') {
-      const pool = officialPool(this.d, x.players); this.whole = true; this.setClock(x.view.clock, Date.now())
+      const pool = officialPool(this.d, x.players); this.whole = true; this.skew = x.now ? x.now - Date.now() : 0; this.setClock(x.view.clock, Date.now())
       this.snap = { view: x.view, info: Object.fromEntries(pool.players.map(p => [p.id, p])), players: pool.players, sets: pool.sets, teams: pool.teams, me: { id: 'viewer', team: null as TeamId | null, host: false, spectator: true }, room: null, conn: 'online', closed: '' }
       this.emit({}); return this.listeners()
     }

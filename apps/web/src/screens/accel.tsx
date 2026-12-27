@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useKept } from '../lib/keep.ts'
 import { money } from '@auction/engine'
 import { Btn, roleLabel, useAct, useSession } from '../ui/ui.tsx'
 
@@ -15,7 +16,7 @@ export function Nominate() {
   return <div><p className="muted">A nomination is a request. The host decides the final list. You have nominated {mine.length}.</p><Finder picked={id => !!n[id]?.includes(me)} label={on => (on ? 'Withdraw' : 'Nominate')} action={pid => void act({ t: n[pid]?.includes(me) ? 'unnominate' : 'nominate', pid })} /></div>
 }
 export function Prep() {
-  const { snap } = useSession(), { act, busy } = useAct(), v = snap.view, x = v.accel, host = snap.me.host, B = !!busy, final = x.stage === 'final', [tab, setTab] = useState<'noms' | 'list' | 'add' | 'mine'>(host ? 'noms' : snap.me.team ? 'mine' : 'list'), elig = useEligible()
+  const { snap } = useSession(), { act, busy } = useAct(), v = snap.view, x = v.accel, host = snap.me.host, B = !!busy, final = x.stage === 'final', [tab, setTab] = useKept<'noms' | 'list' | 'add' | 'mine'>('accel', host ? 'noms' : snap.me.team ? 'mine' : 'list'), elig = useEligible()
   const noms = Object.entries(x.nominations).sort((a, b) => b[1].length - a[1].length), open = noms.filter(([id]) => !x.decisions[id] && !x.list.includes(id)).map(([id]) => id), unsold = elig.filter(p => v.players[p.id]!.status === 'unsold' && !x.list.includes(p.id)).map(p => p.id), late = elig.filter(p => p.late && !x.list.includes(p.id)).map(p => p.id)
   const move = (i: number, by: number) => { const l = [...x.list], j = i + by; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j]!, l[i]!]; void act({ t: 'accelOrder', list: l }) }
   const tabs = [...(host ? [['noms', `View nominations (${noms.length})`], ['add', 'Add player']] : []), ...(snap.me.team && !final ? [['mine', 'Nominate player']] : []), ['list', `${final ? 'Final list' : 'Proposed list'} (${x.list.length})`]] as [typeof tab, string][], shown = tabs.some(t => t[0] === tab) ? tab : 'list'

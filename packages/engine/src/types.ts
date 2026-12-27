@@ -1,3 +1,4 @@
+import type { Say } from './caller.ts'
 /** All money is an integer number of lakh. All engine time is auction milliseconds, so playback speed never changes the rules. */
 export type RoleCode = 'O' | 'M' | 'F' | 'K' | 'A' | 'P' | 'S'
 export const ROLE_NAMES: Record<RoleCode, string> = { O: 'Opener', M: 'Middle order', F: 'Finisher', K: 'Wicketkeeper', A: 'All-rounder', P: 'Pace', S: 'Spin' }
@@ -63,6 +64,7 @@ export interface AuctionState {
   accel: Accel; results: Result[]; audit: AuditEntry[]; log: LogEntry[]; logN: number
   plans: Partial<Record<TeamId, AiPlan>>; missed: Partial<Record<TeamId, Partial<Record<RoleCode, string>>>>
   startedWall: number; endedWall: number; quit: boolean
+  /** The auctioneer's latest lines (caller.ts). */ say?: Say[]
 }
 
 export interface Actor { host: boolean; team: TeamId | null; name: string }

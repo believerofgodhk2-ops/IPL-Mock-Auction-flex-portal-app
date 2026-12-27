@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { money, TEAM_IDS, type Config, type OfficialData, type PlayerInfo, type TeamId } from '@auction/engine'
 import { blankRow, parseCsv, TEMPLATE, toDraft, toPool, validateDraft, type DraftRow } from '@auction/engine/import'
 import { api, EMBED, pref, saveFile } from '../lib/platform.ts'
+import { useKept } from '../lib/keep.ts'
 import { Btn, Crest, useUi } from '../ui/ui.tsx'
 import { TeamChoice } from './home.tsx'
 
@@ -41,8 +42,8 @@ function PoolEditor({ rows, setRows }: { rows: DraftRow[]; setRows: (f: (r: Draf
 
 export interface LocalStart { config: Config; team: TeamId | null; name: string; custom: PlayerInfo[] | null }
 export function Setup({ d, kind, query, go }: { d: OfficialData; kind: 'single' | 'host'; query: URLSearchParams; go: (p: string, s?: unknown) => void }) {
-  const ui = useUi(), asked = query.get('team'), [team, setTeam] = useState<TeamId | null>(asked === 'none' ? null : TEAM_IDS.find(t => t === asked) ?? 'CSK'), [picking, setPicking] = useState(kind === 'single' && asked !== 'none' && !TEAM_IDS.some(t => t === asked)), [pool, setPool] = useState<'official' | 'custom'>(query.get('pool') === 'custom' ? 'custom' : 'official'), [rows, setRows] = useState<DraftRow[]>([])
-  const [seconds, setSeconds] = useState<Config['seconds']>(30), [name, setName] = useState(pref.get('name') ?? ''), [mode, setMode] = useState<'open' | 'assigned'>('open'), [wisher, setWisher] = useState(false), [dup, setDup] = useState(false), [seed, setSeed] = useState(''), [pass, setPass] = useState(''), [needPass, setNeedPass] = useState(false), [busy, setBusy] = useState(false)
+  const ui = useUi(), asked = query.get('team'), [team, setTeam] = useKept<TeamId | null>('team', asked === 'none' ? null : TEAM_IDS.find(t => t === asked) ?? 'CSK'), [picking, setPicking] = useKept('picking', kind === 'single' && asked !== 'none' && !TEAM_IDS.some(t => t === asked)), [pool, setPool] = useKept<'official' | 'custom'>('pool', query.get('pool') === 'custom' ? 'custom' : 'official'), [rows, setRows] = useKept<DraftRow[]>('rows', [])
+  const [seconds, setSeconds] = useKept<Config['seconds']>('seconds', 30), [name, setName] = useKept('name', pref.get('name') ?? ''), [mode, setMode] = useKept<'open' | 'assigned'>('mode', 'open'), [wisher, setWisher] = useKept('wisher', false), [dup, setDup] = useKept('dup', false), [seed, setSeed] = useKept('seed', ''), [pass, setPass] = useState(''), [needPass, setNeedPass] = useState(false), [busy, setBusy] = useState(false)
   useEffect(() => { if (kind === 'host') api<{ passcode: boolean }>('/api/config').then(c => setNeedPass(c.passcode)).catch(() => {}) }, [kind])
   const ready = pool === 'official' || (rows.length > 0 && !validateDraft(rows).length), seedN = /^\d{1,9}$/.test(seed) ? Number(seed) : Math.floor(Math.random() * 1e9)
   const start = async () => {
