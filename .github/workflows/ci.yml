@@ -118,7 +118,8 @@ jobs:
       - run: mkdir -p out/Payload && cp -R apps/mobile/ios/App/build-device/Build/Products/Release-iphoneos/App.app out/Payload/ && cd out && zip -qry IPL-2027-Mock-Auction-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: "ios-unsigned-${{ matrix.mac }}", path: out/*.ipa }
-      - run: bash e2e/ios-app.sh apps/mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+      - timeout-minutes: 30
+        run: bash e2e/ios-app.sh apps/mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "ios-screens-${{ matrix.mac }}", path: shots }

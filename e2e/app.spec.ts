@@ -29,7 +29,7 @@ test('home shows modes, data status and ten franchises, with no sideways scroll 
   await expect(page.locator('.fr')).toHaveCount(10); await expect(page.locator('.pickb:not(.poolb):visible')).toHaveCount(0); await noSideScroll(page)
 })
 test('single player: countdown opens at 30, bid by button and by key, pause holds the clock @phone', async ({ page }) => {
-  await start(page); expect(await secs(page)).toBeGreaterThanOrEqual(28); await noSideScroll(page)
+  await start(page); await expect.poll(() => secs(page)).toBeGreaterThanOrEqual(28); await noSideScroll(page)
   await page.waitForTimeout(1500); await page.getByRole('button', { name: /^Bid/ }).click(); await expect(page.getByText('You hold the highest bid')).toBeVisible(); expect(await secs(page)).toBeGreaterThanOrEqual(28)
   await page.getByRole('button', { name: 'Pause' }).first().click(); await page.waitForTimeout(150); const t = await secs(page); await page.waitForTimeout(1500); expect(await secs(page)).toBe(t); await page.getByRole('button', { name: 'Resume' }).first().click()
   await page.getByRole('button', { name: 'Next player' }).click(); await expect(page.getByRole('dialog').getByText(/^Skip /)).toBeVisible(); await yes(page); await expect(page.getByText(/Lot 2/).first()).toBeVisible()
