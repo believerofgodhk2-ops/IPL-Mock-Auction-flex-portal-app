@@ -29,7 +29,7 @@ export const unpack = async (s: string) => JSON.parse(new TextDecoder().decode(a
 const PIECE = 3000 // a room message holds 4 KiB
 export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-export type RoomMsg = Exclude<Feed, { t: 'full' }> | { t: 'full'; view: View; players: PlayerInfo[] | null }
+export type RoomMsg = Exclude<Feed, { t: 'full' }> | { t: 'full'; view: View; now?: number; players: PlayerInfo[] | null }
 
 export type ShareState = 'off' | 'starting' | 'live' | 'lost' | 'failed'
 export class Share {
@@ -60,12 +60,13 @@ export class Share {
   /** The seed would let a viewer work out the AI teams' limits, so it is left out until the end. */
   private view(): View { const v = this.s.snap!.view; return { ...v, clock: this.clock(), config: v.core.phase === 'ended' ? v.config : { ...v.config, seed: 0 } } }
   private clock(): View['clock'] { const v = this.s.snap!.view, on = v.core.phase === 'open' && !v.core.paused; return { remaining: Math.round(this.s.remaining()), total: v.lot?.total ?? v.config.seconds * 1000, running: on, intro: Math.round(this.s.introLeft()) } }
-  private full = () => { this.sent = this.view(); this.wire?.send({ t: 'full', view: this.sent }); if (this.sent.core.phase === 'ended') void this.results() }
+  private full = () => { this.sent = this.view(); this.wire?.send({ t: 'full', view: this.sent, now: Date.now() }); if (this.sent.core.phase === 'ended') void this.results() }
   private async results() { const r = await this.s.records(); this.wire?.send({ t: 'records', records: { ...r, audit: [], results: r.results.map(x => ({ ...x, bids: x.bids.map(b => ({ team: b.team, price: b.price, seq: b.seq, by: b.by, at: 0, wall: 0 })) })) } satisfies Records }) }
   private flow(gap: number) {
     const push = () => { this.timer = 0; if (!this.sent) return; const next = this.view(), p = diff(this.sent, next); if (!p) return; const over = next.core.phase === 'ended' && this.sent.core.phase !== 'ended'; this.sent = next; if (over) void this.results(); this.wire?.send({ t: 'part', p }) }
     this.stopView = this.s.subscribe(() => { this.timer ||= window.setTimeout(push, gap) })
-    this.beat = setInterval(() => { if (this.sent && this.clock().running) this.wire?.send({ t: 'clock', clock: this.clock() }) }, gap > 100 ? 2000 : 1000)
+    // It also beats while a result is up, so a viewer who missed that message finds out at once and asks again.
+    this.beat = setInterval(() => { if (this.sent && (this.clock().running || this.s.snap!.view.core.phase === 'result')) this.wire?.send({ t: 'clock', clock: this.clock() }) }, gap > 100 ? 2000 : 1000)
   }
 
   // ---- through the app's server ----

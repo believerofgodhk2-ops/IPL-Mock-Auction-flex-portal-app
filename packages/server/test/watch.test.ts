@@ -74,3 +74,9 @@ it('a viewer on a stalled line is skipped, then caught up, while everyone else s
   const r = srv!.rooms.get(code)!, fat = 'x'.repeat(400_000); for (let i = 0; i < 40; i++) { (r as any).cast({ t: 'pong', c: i, now: 0, fat }); await new Promise(f => setTimeout(f, 5)) }
   await until(() => a.msgs.filter(m => m.t === 'pong').length === 40); await host.ask({ t: 'intent', i: { t: 'start' } }); await until(() => a.view!.lot); (slow.ws as any)._socket.resume(); await until(() => slow.view!.lot?.no === 1); expect(slow.msgs.filter(m => m.t === 'pong').length).toBeLessThan(40); expect(slow.view!.teams).toEqual(a.view!.teams)
 })
+it('the server speaks once for the whole room: host, bidders, live viewers and cached viewers get the same lines', async () => {
+  await boot(); const { code, host } = await room(), { url } = await host.ask({ t: 'viewer' }), v = new C(link(url)); await until(() => v.view); await host.ask({ t: 'intent', i: { t: 'start' } }); await until(() => host.view!.lot); for (const r of srv!.rooms.values()) r.auction.s.lot!.intro = 1; await until(() => !host.view!.core.intro)
+  await host.ask({ t: 'intent', i: { t: 'bid', lot: 1, price: host.view!.core.next } }); await host.ask({ t: 'intent', i: { t: 'hammer', nav: host.view!.core.nav } }); await until(() => host.view!.say.at(-1)?.kind === 'result' && v.view!.say.at(-1)?.kind === 'result')
+  const say = host.view!.say; expect(say.map(x => x.kind)).toEqual(expect.arrayContaining(['intro', 'result'])); expect(v.view!.say).toEqual(say); expect(say.at(-1)!.ms).toBeGreaterThan(2500); expect(say.at(-1)!.text).toMatch(/SOLD! (To the )?Chennai Super Kings!/)
+  const page = (await (await fetch(`http://localhost:${srv!.port}/api/watch/${code}/state?token=${encodeURIComponent(link(url))}`)).json()) as { view: View }; expect(page.view.say.at(-1)).toEqual(say.at(-1))
+})

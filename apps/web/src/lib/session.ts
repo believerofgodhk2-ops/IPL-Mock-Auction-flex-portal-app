@@ -1,9 +1,14 @@
 import { applyPatch, Auction, briefing, clockOf, makeView, recordsOf, type Actor, type AuctionState, type Briefing, type Config, type Franchise, type Intent, type OfficialData, type Outcome, type PlayerInfo, type PoolDef, type Records, type TeamId, type View } from '@auction/engine'
+import { Caller } from '@auction/engine/caller'
+import type { Clips } from '@auction/engine/commentary'
 import { setsOf } from '@auction/engine/import'
 import type { ClientMsg, RoomInfo, ServerMsg } from '../../../../packages/server/src/protocol.ts'
 import { makeScout } from '../../../../packages/engine/src/ai.ts'
 import { load, pref, save, wsUrl } from './platform.ts'
+import { kept } from './keep.ts'
 import { Share } from './share.ts'
+
+declare const __VOICE_INDEX__: { clips: Clips }
 
 export type Conn = 'connecting' | 'online' | 'reconnecting' | 'closed'
 export interface Snap {
@@ -20,6 +25,10 @@ export interface Session {
   remaining(): number
   /** Milliseconds until bidding opens on this player. */
   introLeft(): number
+  /** The time by the clock of whoever runs the auction. */
+  now(): number
+  /** How far behind the auction this connection runs, in milliseconds. Zero for live ones. */
+  lag: number
   close(): void
 }
 export const loadOfficial = () => import('@auction/engine/official').then(m => m.default as unknown as OfficialData)
@@ -34,39 +43,54 @@ export function brief(s: Snap, team: TeamId): Briefing {
 
 class Base { snap: Snap | null = null; private fs = new Set<() => void>(); subscribe = (f: () => void) => { this.fs.add(f); return () => { this.fs.delete(f) } }; protected emit(s: Partial<Snap>) { this.snap = { ...this.snap!, ...s }; for (const f of this.fs) f() } }
 
-export interface SavedLocal { state: AuctionState; custom: PlayerInfo[] | null; team: TeamId | null; name: string }
+/** `at` is when it was saved. */
+export interface SavedLocal { state: AuctionState; custom: PlayerInfo[] | null; team: TeamId | null; name: string; at?: number }
+/** Where an auction is kept: before it starts, while it runs, and once it is over. Only a running one is offered on the home page. */
+const slot = (s: AuctionState) => (s.phase === 'lobby' ? 'draft' : s.phase === 'ended' ? 'last' : 'current')
+/** Finds the auction this tab was showing, exactly as it was when the page was refreshed. */
+export async function reopen(): Promise<SavedLocal | undefined> { const x = kept.json<SavedLocal>('live'); kept.set('live', null); return x ?? load<SavedLocal>(kept.get('playing') ?? 'current') }
 export interface HistoryItem { id: string; at: number; team: TeamId | null; pool: string; records: Records; purses: Record<TeamId, number>; custom: PlayerInfo[] | null }
 
 export class LocalSession extends Base implements Session {
   kind = 'local' as const
-  private a: Auction; private timer: ReturnType<typeof setInterval>; private last = performance.now(); private sig = ''; private actor: Actor; private filed = false
-  readonly share: Share
+  private a: Auction; private timer: ReturnType<typeof setInterval>; private last = performance.now(); private sig = ''; private actor: Actor; private filed = false; private over = 0
+  readonly share: Share; private caller: Caller; private saving = 0; lag = 0
+  /** This device's voice. The next player waits for it as well as for the script, in case it started late. */
+  static voice = { on: () => false, busy: () => false }
   private custom: PlayerInfo[] | null; private team: TeamId | null; private name: string
-  constructor(d: OfficialData, o: { config: Config; team: TeamId | null; name: string; custom: PlayerInfo[] | null } | SavedLocal) {
+  constructor(d: OfficialData, o: { config: Config; team: TeamId | null; name: string; custom: PlayerInfo[] | null } | SavedLocal, refreshed = false) {
     super()
     const pool = officialPool(d, o.custom)
     this.custom = o.custom; this.team = o.team; this.name = o.name || 'You'
-    if ('state' in o) { this.a = new Auction(pool, o.state); this.a.pauseFor('Picked up where you left off. Resume when ready.') }
+    if ('state' in o) { this.a = new Auction(pool, o.state); if (!refreshed) this.a.pauseFor('Picked up where you left off. Resume when ready.') }
     else this.a = Auction.create(pool, o.config, o.team ? { [o.team]: 'human' } : {})
     this.actor = { host: true, team: o.team, name: this.name }
-    this.a.onResult = () => this.store()
-    this.snap = { view: makeView(this.a), info: this.a.scout.info, players: pool.players, sets: this.a.s.sets, teams: pool.teams, me: { team: o.team, host: true, spectator: false, id: 'me' }, room: null, conn: 'online', closed: '' }
+    this.filed = this.a.s.phase === 'ended'
+    this.caller = new Caller(this.a, __VOICE_INDEX__.clips); this.caller.listening = () => LocalSession.voice.on() || this.share?.state === 'live'
+    const view = makeView(this.a); this.caller.see(view, performance.now()); if ('state' in o && refreshed && !this.a.s.paused) this.caller.resume(o.at ?? 0, performance.now()); view.say = structuredClone(this.a.s.say ?? [])
+    this.snap = { view, info: this.a.scout.info, players: pool.players, sets: this.a.s.sets, teams: pool.teams, me: { team: o.team, host: true, spectator: false, id: 'me' }, room: null, conn: 'online', closed: '' }
     this.timer = setInterval(() => this.tick(), 50)
     this.share = new Share(this); if ('state' in o) this.share.resume()
-    addEventListener('pagehide', this.store)
+    addEventListener('pagehide', this.hide); this.store()
   }
   private tick() {
     const t = performance.now(), dt = Math.min(t - this.last, 2000); this.last = t // a sleeping laptop does not run out the clock
-    this.a.advance(dt * this.a.s.config.speed); this.refresh()
+    const s = this.a.s, step = dt * s.config.speed
+    if (s.phase === 'result' && s.resultLeft <= step && LocalSession.voice.busy() && (this.over += dt) < 6000) s.resultLeft = step + 1; else if (s.phase !== 'result') this.over = 0
+    this.a.advance(step); this.caller.tick(t); this.refresh()
   }
   private refresh() {
-    const s = this.a.s, sig = [s.phase, s.paused, s.nav, s.seq, s.logN, s.audit.length, s.lot?.passed.length, s.config.speed, s.config.seconds].join()
+    const s = this.a.s, sig = [s.phase, s.paused, s.nav, s.seq, s.logN, s.audit.length, s.lot?.passed.length, s.config.speed, s.config.seconds, this.caller.last].join()
     if (sig === this.sig) return
-    this.sig = sig; this.emit({ view: makeView(this.a) })
+    const view = makeView(this.a); this.caller.see(view, performance.now()); view.say = structuredClone(s.say ?? [])
+    this.sig = [sig.slice(0, sig.lastIndexOf(',')), this.caller.last].join(); this.emit({ view }); this.saving ||= window.setTimeout(this.store, 1500)
     if (s.phase === 'ended' && !this.filed) { this.filed = true; void this.file() }
     if (s.phase === 'lobby') this.filed = false
   }
-  private store = () => { if (this.a.s.phase !== 'lobby' && this.a.s.phase !== 'ended') void save('current', { state: structuredClone(this.a.s), custom: this.custom, team: this.team, name: this.name } satisfies SavedLocal) }
+  private saved(): SavedLocal { return { state: this.a.s, custom: this.custom, team: this.team, name: this.name, at: Date.now() } }
+  private store = () => { clearTimeout(this.saving); this.saving = 0; const k = slot(this.a.s); kept.set('playing', k); void save(k, structuredClone(this.saved())) }
+  /** Written in one go as the page closes, so a refresh carries on from this exact moment. */
+  private hide = () => { if (!kept.set('live', JSON.stringify(this.saved()))) kept.set('live', null); this.store() }
   private async file() {
     const purses = Object.fromEntries(Object.entries(this.a.s.teams).map(([k, t]) => [k, t.purse])) as Record<TeamId, number>
     const item: HistoryItem = { id: String(Date.now()), at: Date.now(), team: this.team, pool: this.custom ? 'Custom pool' : 'Official pool', records: recordsOf(this.a), purses, custom: this.custom }
@@ -78,12 +102,14 @@ export class LocalSession extends Base implements Session {
   private gone() { return (performance.now() - this.last) * this.a.s.config.speed }
   remaining() { const c = clockOf(this.a); return c.running ? Math.max(0, c.remaining - Math.max(0, this.gone() - c.intro)) : c.remaining }
   introLeft() { const c = clockOf(this.a); return c.running ? Math.max(0, c.intro - this.gone()) : c.intro }
-  close() { this.share.close(); clearInterval(this.timer); removeEventListener('pagehide', this.store); this.store() }
+  close() { this.share.close(); clearInterval(this.timer); removeEventListener('pagehide', this.hide); clearTimeout(this.saving); kept.set('live', null); this.store() }
+  now() { return Date.now() }
 }
 
 /** A session whose auction runs somewhere else, with a clock kept in step between updates. */
 export class Far extends Base {
-  protected clock = { remaining: 0, total: 1, running: false, intro: 0, now: 0 }; protected offset = 0
+  protected clock = { remaining: 0, total: 1, running: false, intro: 0, now: 0 }; protected offset = 0; lag = 0
+  now() { return Date.now() + this.offset }
   protected setClock(c: View['clock'], now: number) { this.clock = { ...c, now } }
   /** Remaining time, corrected for clock drift, travel time and playback speed. Display only; the auction itself decides. */
   private gone() { return this.clock.running && this.snap?.conn === 'online' ? Math.max(0, Date.now() + this.offset - this.clock.now) * this.snap.view.config.speed : 0 }
@@ -99,9 +125,9 @@ export class RemoteSession extends Far implements Session {
   fallback?: () => void
   constructor(code: string, token: string, d?: OfficialData) {
     super(); this.code = code; this.token = token; this.d = d; this.open()
-    this.pinger = setInterval(() => this.ping(), 5000); addEventListener('online', this.now)
+    this.pinger = setInterval(() => this.ping(), 5000); addEventListener('online', this.poke)
   }
-  private now = () => { if (this.ws?.readyState !== 1 && !this.dead) { this.tries = 0; this.open() } }
+  private poke = () => { if (this.ws?.readyState !== 1 && !this.dead) { this.tries = 0; this.open() } }
   private ping() { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ t: 'ping', c: Date.now() })) }
   private open() {
     if (this.ws && this.ws.readyState < 2) return
@@ -125,7 +151,7 @@ export class RemoteSession extends Far implements Session {
     switch (m.t) {
       case 'init': {
         const pool = m.pool ?? officialPool(this.d!, null)
-        this.tries = 0; this.id = Math.max(this.id, m.seq); this.setClock(m.view.clock, m.now); this.ping()
+        this.tries = 0; this.id = Math.max(this.id, m.seq); this.setClock(m.view.clock, m.now); if (this.bestRtt === Infinity) this.offset = m.now - Date.now(); this.ping()
         this.snap = { view: m.view, info: Object.fromEntries(pool.players.map(p => [p.id, p])), players: pool.players, sets: pool.sets, teams: pool.teams, me: this.me(m.you), room: m.room, conn: 'online', closed: '' }
         this.emit({}); this.listeners(); return
       }
@@ -148,5 +174,5 @@ export class RemoteSession extends Far implements Session {
   async records() {
     if (this.d) return (await import('./pollwatch.ts')).watchResults(this.code, this.token) // a viewer: one shared answer for the whole audience
     const r = await this.call({ t: 'records' }); if (r?.t !== 'records') throw new Error('Could not load the records. Try again once you are reconnected.'); return r.records }
-  close() { this.dead = true; clearInterval(this.pinger); removeEventListener('online', this.now); this.ws?.close() }
+  close() { this.dead = true; clearInterval(this.pinger); removeEventListener('online', this.poke); this.ws?.close() }
 }

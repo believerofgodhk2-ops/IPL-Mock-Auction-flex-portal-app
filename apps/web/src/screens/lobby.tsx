@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { money, TEAM_IDS, type TeamId } from '@auction/engine'
+import { useKept } from '../lib/keep.ts'
 import { brief } from '../lib/session.ts'
 import { CommentaryToggle } from '../ui/commentary.tsx'
 import { ViewAuction } from './share.tsx'
@@ -36,16 +37,21 @@ export function Invites() {
     {!snap.me.host && !snap.me.spectator && room.mode === 'open' && lobby && <><h3>Pick your franchise</h3><div className="pick">{TEAM_IDS.map(t => { const by = room.people.find(p => p.team === t), mine = snap.me.team === t; return <button key={t} data-kit={t} className="pickb team" style={{ '--t': snap.teams[t].color } as React.CSSProperties} aria-pressed={mine} disabled={!!by && !mine && !snap.view.config.allowDuplicate} onClick={() => void run({ t: 'claim', team: mine ? null : t })}><Crest id={t} team={snap.teams[t]} size={34} /><span><b>{snap.teams[t].name}</b><small>{mine ? 'Yours' : by ? `Taken by ${by.name}` : 'Free'}</small></span></button> })}</div></>}
   </section>
 }
+/** One team's details, opened in place directly under the team that was tapped. */
+export function TeamDetails({ id, by }: { id: TeamId; by?: string }) {
+  const { snap } = useSession(), f = snap.teams[id], t = snap.view.teams[id], box = useRef<HTMLElement>(null)
+  useEffect(() => { box.current!.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [])
+  return <section ref={box} id={`about-${id}`} className="brief inline" data-kit={id} aria-label={`${f.name} details`} style={{ '--t': f.color } as React.CSSProperties}><header><Crest id={id} team={f} size={48} /><div><h2>{f.name}</h2><p className="muted">{by !== undefined && `${by ? `Run by ${by}` : 'Unassigned, view only'}. `}{money(t.purse)} left, {t.slots} slots, {t.overseas} overseas.</p></div></header>
+    <div className="cols"><div><h3>Signings ({t.signings.length})</h3>{t.signings.length ? <ul className="plain">{t.signings.map(g => <li key={g.pid}><b>{snap.info[g.pid]!.name}</b> {money(g.price)}</li>)}</ul> : <p className="muted">None yet.</p>}</div><div><h3>Role gaps</h3><p>{rolesText(t.gaps) || 'None'}</p></div><div><h3>Retained squad ({f.retained.length})</h3><p className="squad">{f.retained.map(r => r.name + (r.overseas ? ' ✈' : '')).join(', ')}</p></div></div></section>
+}
 /** Read-only look at every team. There is nothing here to claim or change, and the server refuses it anyway. */
 export function TeamViewer() {
-  const { snap } = useSession(), held = (t: TeamId) => { const n = snap.room?.people.filter(p => p.team === t).map(p => p.name) ?? []; return n.length || snap.view.teams[t].controller !== 'human' ? n : ['the host'] }, free = TEAM_IDS.filter(t => !held(t).length), taken = TEAM_IDS.filter(t => held(t).length), [sel, setSel] = useState<TeamId>(free[0] ?? 'CSK'), f = snap.teams[sel], t = snap.view.teams[sel], who = held(sel)
-  const group = (title: string, ids: TeamId[]) => ids.length > 0 && <><h3>{title}</h3><div className="pick">{ids.map(id => <button key={id} data-kit={id} className="pickb team" style={{ '--t': snap.teams[id].color } as React.CSSProperties} aria-pressed={sel === id} onClick={() => setSel(id)}><Crest id={id} team={snap.teams[id]} size={30} /><span><b>{snap.teams[id].name}</b><small>{held(id).join(', ') || (snap.view.teams[id].controller === 'ai' ? 'View only, played by the AI' : 'View only, not bidding')}</small></span></button>)}</div></>
-  return <div className="viewer">{group(`Unassigned teams (${free.length})`, free)}{group(`Assigned teams (${taken.length})`, taken)}
-    <section className="brief" data-kit={sel} aria-label="Team details" style={{ '--t': f.color } as React.CSSProperties}><header><Crest id={sel} team={f} size={48} /><div><h2>{f.name}</h2><p className="muted">{who.length ? `Run by ${who.join(', ')}` : 'Unassigned, view only'}. {money(t.purse)} left, {t.slots} slots, {t.overseas} overseas.</p></div></header>
-      <div className="cols"><div><h3>Signings ({t.signings.length})</h3>{t.signings.length ? <ul className="plain">{t.signings.map(g => <li key={g.pid}><b>{snap.info[g.pid]!.name}</b> {money(g.price)}</li>)}</ul> : <p className="muted">None yet.</p>}</div><div><h3>Role gaps</h3><p>{rolesText(t.gaps) || 'None'}</p></div><div><h3>Retained squad ({f.retained.length})</h3><p className="squad">{f.retained.map(r => r.name + (r.overseas ? ' ✈' : '')).join(', ')}</p></div></div></section></div>
+  const { snap } = useSession(), held = (t: TeamId) => { const n = snap.room?.people.filter(p => p.team === t).map(p => p.name) ?? []; return n.length || snap.view.teams[t].controller !== 'human' ? n : ['the host'] }, free = TEAM_IDS.filter(t => !held(t).length), taken = TEAM_IDS.filter(t => held(t).length), [sel, setSel] = useKept<TeamId | null>('viewteam', null)
+  const group = (title: string, ids: TeamId[]) => ids.length > 0 && <><h3>{title}</h3><div className="pick">{ids.map(id => <Fragment key={id}><button data-kit={id} className="pickb team" style={{ '--t': snap.teams[id].color } as React.CSSProperties} aria-expanded={sel === id} aria-controls={`about-${id}`} onClick={() => setSel(sel === id ? null : id)}><Crest id={id} team={snap.teams[id]} size={30} /><span><b>{snap.teams[id].name}</b><small>{held(id).join(', ') || (snap.view.teams[id].controller === 'ai' ? 'View only, played by the AI' : 'View only, not bidding')}</small></span></button>{sel === id && <TeamDetails id={id} by={held(id).join(', ')} />}</Fragment>)}</div></>
+  return <div className="viewer">{group(`Unassigned teams (${free.length})`, free)}{group(`Assigned teams (${taken.length})`, taken)}</div>
 }
 export function Lobby({ preview }: { preview?: () => void }) {
-  const { snap } = useSession(), { act, busy } = useAct(), c = snap.view.config, team = snap.me.team, [see, setSee] = useState<TeamId>(team ?? 'CSK'), shown = team ?? see
+  const { snap } = useSession(), { act, busy } = useAct(), c = snap.view.config, team = snap.me.team, [see, setSee] = useKept<TeamId>('see', team ?? 'CSK'), shown = team ?? see
   return <main id="main" className="lobby">
     <div className="lobby-top"><div><h1>{snap.room ? 'Lobby' : 'Before the auction'}</h1><p className="muted">{snap.players.length} players, {c.seconds} second countdown{c.wisher ? ', wisher mode' : ''}{c.mode === 'assigned' ? ', host-assigned' : ''}.</p></div><div className="row">{!snap.me.spectator && <ViewAuction preview={preview} />}<CommentaryToggle />{snap.me.host ? <Btn kind="gold" className="big" busy={busy === 'start'} onClick={() => void act({ t: 'start' })}>Start the auction</Btn> : <p className="muted">{team ? `You have ${team}. ` : snap.room?.mode === 'assigned' ? 'The host will assign your franchise. ' : ''}Waiting for the host to start.</p>}</div></div>
     {snap.room && <Invites />}

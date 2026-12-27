@@ -1,5 +1,5 @@
 import './lib/polyfills.ts'
-import { Component, StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { OfficialData, TeamId } from '@auction/engine'
 import '@fontsource/saira-condensed/latin-600.css'
@@ -18,13 +18,15 @@ import './anniversary/live.css'
 import './anniversary/fit.css'
 import './anniversary/blend.css'
 import './anniversary/menu.css'
+import './anniversary/finale.css'
 import './anniversary/device.css'
 import { installKits } from './ui/jersey.ts'
 import './anniversary/intro.js'
 import { Btn, SessionCtx, UiProvider, useUi } from './ui/ui.tsx'
 import { Menu } from './ui/menu.tsx'
 import { EMBED, load, mobileApp, native, pref } from './lib/platform.ts'
-import { loadOfficial, LocalSession, RemoteSession, type HistoryItem, type SavedLocal, type Session, type Snap } from './lib/session.ts'
+import { kept, REFRESHED, restoreScroll, useKept } from './lib/keep.ts'
+import { loadOfficial, LocalSession, reopen, RemoteSession, type HistoryItem, type SavedLocal, type Session, type Snap } from './lib/session.ts'
 import { DataStatus, Home, joinRoom } from './screens/home.tsx'
 import { Setup, type LocalStart } from './screens/setup.tsx'
 import { Lobby } from './screens/lobby.tsx'
@@ -38,13 +40,13 @@ import { Results } from './screens/results.tsx'
 
 function useRoute() {
   // Inside Claude only a plain #name reaches the page, so a viewer link there ends in #watch-code.
-  const read = () => { const w = IN_CLAUDE && location.hash.match(/^#watch-([a-z2-9]{8})$/); return w ? '/live/' + w[1] : EMBED ? '/' : location.pathname + location.search }, [r, setR] = useState(() => ({ path: read(), state: undefined as unknown }))
-  useEffect(() => { const f = () => setR({ path: read(), state: undefined }); addEventListener('popstate', f); if (IN_CLAUDE) addEventListener('hashchange', f); return () => { removeEventListener('popstate', f); removeEventListener('hashchange', f) } }, [])
-  const go = useCallback((path: string, state?: unknown) => { if (!EMBED) history.pushState(null, '', path); setR({ path, state }); scrollTo(0, 0) }, [])
+  const read = () => { const w = IN_CLAUDE && location.hash.match(/^#watch-([a-z2-9]{8})$/); return w ? '/live/' + w[1] : EMBED ? (REFRESHED && kept.get('path')) || '/' : location.pathname + location.search }, [r, setR] = useState(() => { const path = read(), at = path.replace(/\?.*token=.*/, ''); if (!REFRESHED || kept.get('path') !== at) { kept.go(at); kept.set('live', null) } return { path, state: undefined as unknown } })
+  useEffect(() => { const f = () => { const path = read(); kept.go(path); setR({ path, state: undefined }) }; addEventListener('popstate', f); if (IN_CLAUDE) addEventListener('hashchange', f); return () => { removeEventListener('popstate', f); removeEventListener('hashchange', f) } }, [])
+  const go = useCallback((path: string, state?: unknown) => { if (!EMBED) history.pushState(null, '', path); kept.go(path.replace(/\?.*token=.*/, '')); setR({ path, state }); scrollTo(0, 0) }, [])
   return { ...r, go }
 }
 function Live({ s, d, go }: { s: Session; d: OfficialData; go: (p: string, st?: unknown) => void }) {
-  const real = useSyncExternalStore(s.subscribe, () => s.snap) as Snap, ui = useUi(), [peek, setPeek] = useState(false), v = real.view
+  const real = useSyncExternalStore(s.subscribe, () => s.snap) as Snap, ui = useUi(), [peek, setPeek] = useKept('peek', false), v = real.view
   // The host's own look at the spectator view: the same auction, with every control taken away.
   const value = useMemo(() => (peek ? { s: Object.create(s, { act: { value: async () => ({ ok: false, error: 'The spectator view cannot change the auction.' }) } }) as Session, snap: { ...real, me: { id: 'viewer', team: null, host: false, spectator: true } } } : { s, snap: real }), [s, real, peek]), snap = value.snap, watch = snap.me.spectator
   const leave = async () => {
@@ -60,12 +62,13 @@ function Live({ s, d, go }: { s: Session; d: OfficialData; go: (p: string, st?: 
 }
 function Play({ d, state, go }: { d: OfficialData; state: unknown; go: (p: string, st?: unknown) => void }) {
   const [s, setS] = useState<LocalSession>()
-  useEffect(() => { let on = true, made: LocalSession | undefined; const mk = (x: LocalStart | SavedLocal | undefined) => { if (!on) return; if (!x) return go('/new/single'); made = new LocalSession(d, structuredClone(x)); setS(made) }; if (state) mk(state as LocalStart); else void load<SavedLocal>('current').then(mk); return () => { on = false; made?.close() } }, [state, d])
+  // With nothing handed over this is a refresh: the auction carries on by itself from the moment the page closed.
+  useEffect(() => { let on = true, made: LocalSession | undefined; const mk = (x: LocalStart | SavedLocal | undefined, again = false) => { if (!on) return; if (!x) return go('/new/single'); made = new LocalSession(d, structuredClone(x), again); setS(made) }; if (state) mk(state as LocalStart); else void reopen().then(x => mk(x, true)); return () => { on = false; made?.close() } }, [state, d])
   return s ? <Live key={String(s.snap?.view.config.seed)} s={s} d={d} go={go} /> : <main id="main"><p>Setting up the auction room.</p></main>
 }
 function RoomGate({ d, code, query, go }: { d: OfficialData; code: string; query: URLSearchParams; go: (p: string) => void }) {
-  const [token, setToken] = useState(() => (query.get('token') ? null : pref.get('seat:' + code))), [s, setS] = useState<RemoteSession>(), [, bump] = useState(0), [name, setName] = useState(pref.get('name') ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), invite = useRef(query.get('token')), team = useRef(query.get('team'))
-  useEffect(() => { if (query.get('token')) history.replaceState(null, '', '/room/' + code) }, []) // keep the private link out of history and screenshots
+  const [token, setToken] = useState(() => (query.get('token') ? null : pref.get('seat:' + code))), [s, setS] = useState<RemoteSession>(), [, bump] = useState(0), [name, setName] = useState(pref.get('name') ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), asked = useRef(query.get('token') ? { token: query.get('token'), team: query.get('team') } : kept.json<{ token: string | null; team: string | null }>('invite:' + code)), invite = useRef(asked.current?.token ?? null), team = useRef(asked.current?.team ?? null)
+  useLayoutEffect(() => { if (query.get('token')) { kept.set('invite:' + code, JSON.stringify(asked.current)); kept.set('path', '/room/' + code); history.replaceState(null, '', '/room/' + code) } }, []) // before anything shows, to keep the private link out of history and screenshots
   useEffect(() => { if (!token) return; const x = new RemoteSession(code, token); x.listeners = () => bump(n => n + 1); setS(x); return () => { x.close(); setS(undefined) } }, [token, code])
   const enter = async (spectator: boolean) => { setBusy(true); setErr(''); pref.set('name', name || null); try { const r = await joinRoom(code, { name, spectator, ...(invite.current && !spectator && { invite: invite.current }) }); setToken(r.token) } catch (e) { setErr((e as Error).message) } setBusy(false) }
   if (token && s?.snap) return <Live s={s} d={d} go={go} />
@@ -76,7 +79,7 @@ function RoomGate({ d, code, query, go }: { d: OfficialData; code: string; query
 /** Opens a viewer link. There is nothing to fill in, and no seat is taken. */
 function WatchGate({ d, code, query, go }: { d: OfficialData; code: string; query?: URLSearchParams; go: (p: string) => void }) {
   const [token] = useState(() => query?.get('token') ?? pref.get('watch:' + code)), [s, setS] = useState<RemoteSession | RoomWatch | PollWatch>(), [, bump] = useState(0)
-  useEffect(() => { if (query?.get('token')) { pref.set('watch:' + code, token); history.replaceState(null, '', '/watch/' + code) } }, []) // keep the token out of history and screenshots
+  useLayoutEffect(() => { if (query?.get('token')) { pref.set('watch:' + code, token); kept.set('path', '/watch/' + code); history.replaceState(null, '', '/watch/' + code) } }, []) // before anything shows, to keep the token out of history and screenshots
   useEffect(() => { if (query && !token) return; let x: RemoteSession | RoomWatch | PollWatch, on = true; const use = (n: typeof x) => { x = n; n.listeners = () => { if (on) bump(k => k + 1) }; setS(n) }
     if (!query) use(new RoomWatch(d, code)); else { const r = new RemoteSession(code, token!, d); r.fallback = () => { r.close(); if (on) use(new PollWatch(code, token!, d)) }; use(r) }
     return () => { on = false; x.close(); setS(undefined) } }, [code, token])
@@ -86,6 +89,7 @@ function WatchGate({ d, code, query, go }: { d: OfficialData; code: string; quer
 }
 function Shell() {
   const { path, state, go } = useRoute(), [d, setD] = useState<OfficialData>(), [err, setErr] = useState(''), [inst, setInst] = useState<InstallEvent | null>(null), [upd, setUpd] = useState<ServiceWorker | null>(null), [net, setNet] = useState(navigator.onLine)
+  useEffect(() => { if (d) restoreScroll() }, [d])
   useEffect(() => { loadOfficial().then(setD, () => setErr('The player data could not be loaded. Refresh to try again.')) }, [])
   useEffect(() => { const a = (e: Event) => { e.preventDefault(); setInst(e as InstallEvent) }, b = () => setInst(null), n = () => setNet(navigator.onLine); addEventListener('beforeinstallprompt', a); addEventListener('appinstalled', b); addEventListener('online', n); addEventListener('offline', n); return () => { removeEventListener('beforeinstallprompt', a); removeEventListener('appinstalled', b); removeEventListener('online', n); removeEventListener('offline', n) } }, [])
   useEffect(() => {
