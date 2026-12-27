@@ -6,6 +6,13 @@ jobs:
     timeout-minutes: 8
     env: { SITE: "${{ vars.SERVER_URL || 'https://ipl-mock-auction-flex-portal-app.onrender.com' }}" }
     steps:
+      - name: Can the phone app wake it by itself? # The same kind of request the app sends, not a page visit.
+        run: |
+          for n in $(seq 1 12); do
+            code=$(curl -sS -D head -o body -w '%{http_code} after %{time_total}s' -A 'Mozilla/5.0 (Linux; Android 15; Pixel 7; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36' -H 'accept: */*' -H 'origin: https://localhost' -H 'referer: https://localhost/' -H 'x-requested-with: com.mockauction.app' -H 'sec-fetch-mode: cors' -H 'sec-fetch-site: cross-site' -H 'sec-fetch-dest: empty' -m 100 "$SITE/api/health" || true)
+            echo "$(date -u +%T) app try $n: $code $(grep -iE '^(x-render|access-control-allow-origin)' head | tr -d '\r' | tr '\n' ' ') $(head -c 100 body | tr -d '\n')"
+            grep -q '"ok":true' body && break; sleep 8
+          done
       - name: Wait for the server to answer
         run: |
           for n in $(seq 1 30); do
