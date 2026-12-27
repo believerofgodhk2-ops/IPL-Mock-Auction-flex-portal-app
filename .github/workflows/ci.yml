@@ -25,7 +25,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
       - run: npx playwright install --with-deps ${{ matrix.project == 'firefox' && 'firefox' || 'webkit' }}
-      - run: npx playwright test -c e2e/playwright.config.ts --project ${{ matrix.project }}
+      - run: npx playwright test -c e2e/playwright.config.ts --workers 1 --project ${{ matrix.project }}
         env: { ENGINES: "1" }
   native-web: # Web bundle for the native apps, with the multiplayer address baked in.
     runs-on: ubuntu-latest
@@ -95,7 +95,8 @@ jobs:
         with: { name: "android-screens-${{ matrix.api }}-${{ matrix.profile }}", path: shots }
   ios: # Builds and opens the app on a virtual iPhone and iPad. An installable .ipa needs an Apple certificate; see docs/NATIVE.md.
     needs: native-web
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { mac: [macos-latest, macos-26-intel] } } # GitHub sometimes has no free Mac of one kind
+    runs-on: ${{ matrix.mac }}
     permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@v4
@@ -113,15 +114,15 @@ jobs:
         working-directory: apps/mobile/ios/App
       - run: mkdir -p out/Payload && cp -R apps/mobile/ios/App/build-device/Build/Products/Release-iphoneos/App.app out/Payload/ && cd out && zip -qry IPL-2027-Mock-Auction-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: ios-unsigned, path: out/*.ipa }
+        with: { name: "ios-unsigned-${{ matrix.mac }}", path: out/*.ipa }
       - run: bash e2e/ios-app.sh apps/mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ios-screens, path: shots }
+        with: { name: "ios-screens-${{ matrix.mac }}", path: shots }
       - if: always() && github.ref == 'refs/heads/apps' # Its own release, so a long wait for a Mac never holds up the Android files.
         run: |
           shopt -s nullglob; [ -d shots ] && (cd shots && zip -qr ../ios-screens.zip .)
-          files=(ios-screens.zip out/*.ipa); gh release create "build-${{ github.run_number }}-ios" --draft --prerelease --title "Test build ${{ github.run_number }} (iOS)" --notes "Automatic test build. Not signed for release." "${files[@]}"
+          files=(ios-screens.zip out/*.ipa); gh release create "build-${{ github.run_number }}-ios-${{ matrix.mac }}" --draft --prerelease --title "Test build ${{ github.run_number }} (iOS)" --notes "Automatic test build. Not signed for release." "${files[@]}"
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
   collect: # Puts test builds and pictures on a draft release, which only people who can edit this repository see.
