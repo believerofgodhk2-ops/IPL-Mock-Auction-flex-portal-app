@@ -3,7 +3,8 @@ import { money, ROLE_CODES, TEAM_IDS, type OfficialData, type RoleCode, type Tea
 import { Auction } from '@auction/engine'
 import heroArt from '../anniversary/hero.html?raw'
 import { Btn, Crest, rolesText, useUi } from '../ui/ui.tsx'
-import { api, load, MULTIPLAYER, pref } from '../lib/platform.ts'
+import { api, EMBED, load, MULTIPLAYER, native, pref } from '../lib/platform.ts'
+import { standalone } from './install.tsx'
 import { CARRIER } from '../lib/share.ts'
 import { officialPool, type HistoryItem, type SavedLocal } from '../lib/session.ts'
 
@@ -50,6 +51,7 @@ export function Home({ d, go }: { d: OfficialData; go: (p: string, s?: unknown) 
   return <main id="main">
     <section className="hero"><div><p className="big20"><b className="foil">20th</b><span className="foil">Anniversary</span></p><h1>IPL 2027 Mock Auction</h1><p>Take a franchise into the auction room. {d.players.length} players, ten purses, thirty seconds on the clock after every bid.</p>
       {cur && <div className="row"><Btn kind="gold" onClick={() => go('/play', cur)}>Resume your auction</Btn></div>}
+      {!EMBED && !native && !standalone() && <Btn className="get-home" onClick={() => go('/install')}>Install app</Btn>}
       <p className="fine disclaimer">Unofficial fan project. Not connected with the BCCI, the IPL or any franchise.</p></div><Hero /></section>
     <nav className="flags" aria-label="The ten franchises"><ul>{TEAM_IDS.map(id => <li key={id} data-kit={id} style={{ '--t': d.teams[id].color } as React.CSSProperties}><a href={`#fr-${id}`}><Crest id={id} team={d.teams[id]} size={84} /><span>{d.teams[id].name}</span></a></li>)}</ul></nav>
     <DataStatus d={d} />

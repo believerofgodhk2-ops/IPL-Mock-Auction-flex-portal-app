@@ -1,6 +1,6 @@
 # IPL 2027 Mock Auction
 
-A mock of the IPL 2027 player auction for web, desktop and mobile, from one TypeScript codebase. Unofficial fan project, not connected with the BCCI, the IPL or any franchise.
+A mock of the IPL 2027 player auction for web, desktop and mobile, from one TypeScript codebase. Play it at https://ipl-mock-auction-flex-portal-app.onrender.com or [install it](https://ipl-mock-auction-flex-portal-app.onrender.com/install). `standalone/` has the single-file version. Unofficial fan project, not connected with the BCCI, the IPL or any franchise.
 
 ## Run it
 

@@ -342,3 +342,14 @@ test('card borders: nothing above the team strip while bidding, and one complete
     expect(r).toMatchObject({ sides: ['5px', '5px', '5px', '5px'], one: 1, full: true, inner: ['0px', '0px', '0px', '0px'], shadow: 'none' }); if (bright) { await banner('.v-to'); expect(r.colour).toBe(bright) }
   }
 })
+test('install page: opens from the header, shows steps for each device, and offers the Android file only when the server has it @phone', async ({ page }) => {
+  let has = false; await page.route('**/download/*.apk', r => r.fulfill(has ? { status: 200, headers: { 'content-length': '15000000' }, body: '' } : { status: 404 }))
+  await page.goto('/'); await page.getByRole('button', { name: 'Install app' }).filter({ visible: true }).click(); await expect(page).toHaveURL(/\/install$/); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Install the app'); await expect(page.getByRole('button', { name: 'Install app' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Android' }).click(); await expect(page.getByRole('heading', { name: 'Install from the browser', exact: true })).toBeVisible(); await expect(page.getByRole('link', { name: /Download the Android app/ })).toHaveCount(0); await noSideScroll(page)
+  await page.getByRole('button', { name: 'iPhone and iPad' }).click(); await expect(page.getByRole('heading', { name: 'Add to your Home Screen' })).toBeVisible(); await noSideScroll(page); await page.getByRole('button', { name: 'Computer' }).click(); await expect(page.getByRole('heading', { name: 'Send it to your phone' })).toBeVisible(); await noSideScroll(page)
+  has = true; await page.reload(); await page.getByRole('button', { name: 'Android' }).click(); await expect(page.getByRole('link', { name: /Download the Android app/ })).toHaveAttribute('href', '/download/IPL-2027-Mock-Auction.apk')
+})
+for (const [w, h] of [[320, 568], [360, 740], [844, 390], [768, 1024], [1920, 1080]] as const) test(`fits a ${w} by ${h} screen: no sideways scroll, and the bid button and clock can be reached`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h }); for (const u of ['/', '/install', '/new/single?team=CSK']) { await page.goto(u); await expect(page.locator('main')).toBeVisible(); await noSideScroll(page) }
+  await page.getByRole('button', { name: 'Go to the briefing' }).click(); await noSideScroll(page); await page.getByRole('button', { name: 'Start the auction' }).click(); await expect(page.getByRole('timer')).toBeVisible(); await expect(page.getByRole('button', { name: /^Bid/ })).toBeInViewport({ ratio: 1 }); await noSideScroll(page)
+})

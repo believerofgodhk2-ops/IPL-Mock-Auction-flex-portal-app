@@ -17,6 +17,10 @@ Build with the Dockerfile, set `PUBLIC_URL` and `TOKEN_SECRET`, and mount a pers
 
 If the web files are served from a separate static host, send `/api` and `/ws` to the Node server and serve `index.html` for unknown paths.
 
+## Render
+
+The live site is a Docker web service that deploys by itself from `main`: https://ipl-mock-auction-flex-portal-app.onrender.com. It sets `PUBLIC_URL`, `TOKEN_SECRET` and `TRUST_PROXY=1`. On the free plan the server sleeps when unused and its disk is cleared on every restart, which ends live rooms. Auctions saved on people's own devices are not affected.
+
 ## Environment
 
 | Variable | Needed | Meaning |
@@ -35,13 +39,9 @@ If the web files are served from a separate static host, send `/api` and `/ws` t
 
 Back up with `sqlite3 auction.sqlite ".backup copy.sqlite"`.
 
-## Installing the PWA
+## Installing
 
-Installing needs HTTPS (or localhost).
-
-- Chrome or Edge: press **Install app** in the header.
-- iPhone or iPad: in Safari, Share, then Add to Home Screen.
-- Android: Install app, or the browser menu.
+The **Install app** button opens `/install`, with steps for Android, iPhone, iPad and computers (`apps/web/src/screens/install.tsx`). Installing from a browser needs HTTPS (or localhost).
 
 After the first visit, single player works offline. When a new version is deployed, people see an **Update now** message.
 

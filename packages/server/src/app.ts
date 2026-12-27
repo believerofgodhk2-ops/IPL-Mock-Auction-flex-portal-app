@@ -14,7 +14,7 @@ import { roomCode, shortId, Tokens } from './tokens.ts'
 import { isTeam, parseMessage } from './validate.ts'
 
 export interface Options { port: number; publicUrl: string; dbPath: string; webDir?: string; secret?: string; hostPasscode?: string; origins?: string[]; trustProxy?: boolean; photoUrl?: string; ttlDays?: number; /** Live connections for viewers across all auctions. Anyone beyond this gets the cached feed instead, so nobody is turned away. */ liveViewers?: number }
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.csv': 'text/csv; charset=utf-8', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' }
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.csv': 'text/csv; charset=utf-8', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.apk': 'application/vnd.android.package-archive' }
 
 class Bucket {
   private m = new Map<string, { n: number; t: number }>()
@@ -135,7 +135,7 @@ export async function startServer(o: Options) {
     const html = f.endsWith('.html')
     const zip = /\.(html|js|css|json|svg|webmanifest|csv)$/.test(f) && /\bgzip\b/.test(String(q.headers['accept-encoding'] ?? ''))
     if (zip && !zipped.has(f)) zipped.set(f, gzipSync(readFileSync(f)))
-    s.writeHead(200, { ...(zip && { 'content-encoding': 'gzip' }), vary: 'accept-encoding', 'content-type': MIME[extname(f)] ?? 'application/octet-stream', 'cache-control': /[/\\]assets[/\\]/.test(f) ? 'public, max-age=31536000, immutable' : 'no-cache',
+    s.writeHead(200, { ...(zip ? { 'content-encoding': 'gzip' } : { 'content-length': statSync(f).size }), ...(f.endsWith('.apk') && { 'content-disposition': 'attachment' }), vary: 'accept-encoding', 'content-type': MIME[extname(f)] ?? 'application/octet-stream', 'cache-control': /[/\\]assets[/\\]/.test(f) ? 'public, max-age=31536000, immutable' : 'no-cache',
       ...(html && { 'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org${photo ? ' ' + new URL(photo).origin : ''}; connect-src 'self' ws: wss: https://en.wikipedia.org; frame-ancestors 'none'; base-uri 'none'` }) })
     if (q.method === 'HEAD') return void s.end()
     if (zip) return void s.end(zipped.get(f))

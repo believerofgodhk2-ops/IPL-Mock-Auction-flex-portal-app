@@ -14,6 +14,7 @@ ENV NODE_ENV=production PORT=8787 DATABASE_PATH=/data/auction.sqlite WEB_DIR=/ap
 COPY --from=build /app/node_modules/ws ./node_modules/ws
 COPY --from=build /app/packages/server/dist/index.js ./server.mjs
 COPY --from=build /app/apps/web/dist ./web
+COPY downloads ./web/download
 RUN mkdir /data && chown node /data
 USER node
 VOLUME /data

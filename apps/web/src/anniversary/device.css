@@ -1,0 +1,38 @@
+/* Phones, tablets and the packaged apps. Loaded last. */
+/* Notches, status bars and gesture bars. The Android app supplies --safe-area-inset-*, everything else has env(). */
+:root{--sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--sar:var(--safe-area-inset-right,env(safe-area-inset-right,0px));--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sal:var(--safe-area-inset-left,env(safe-area-inset-left,0px))}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:calc(var(--head) + var(--sat) + 16px)}
+body{padding:0 var(--sar) var(--sab) var(--sal);-webkit-tap-highlight-color:#0000}
+.top{padding-top:var(--sat);min-height:calc(var(--head) + var(--sat));margin:0 calc(-1*var(--sar)) 0 calc(-1*var(--sal));padding-left:calc(28px + var(--sal));padding-right:calc(28px + var(--sar))}
+@media (max-width:640px){.top{padding-left:calc(12px + var(--sal));padding-right:calc(12px + var(--sar))}}
+.gate{padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));max-height:100%;overflow-y:auto}
+.toasts,.mini{bottom:calc(16px + var(--sab))}
+.btn,.pickb,.seg button,.tabs button,.link{touch-action:manipulation}
+.btn,.brand,.seg,.tabs,.crest{-webkit-user-select:none;user-select:none}
+/* Touch screens have no hover, so a tapped card must not stay lifted. */
+@media (hover:none){.fr:hover,.pickb:hover:enabled,.btn:hover:not(:disabled):not(:active){transform:none}}
+/* In the phone apps the opening starts by itself, so its buttons never show. */
+#intro.auto .btn{visibility:hidden}
+
+/* Install page */
+.install{max-width:900px}
+.install article{background:var(--panel);box-shadow:var(--edge);border-radius:14px;padding:22px;display:grid;gap:14px;justify-items:start}
+.steps{counter-reset:s;display:grid;gap:12px;width:100%}
+.steps li{counter-increment:s;position:relative;padding:4px 0 4px 48px;min-height:34px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--foil);color:#1c1300;font:800 18px/1 var(--disp)}
+.install .data summary{flex-wrap:nowrap}
+/* Narrow headers have no room for the install button beside the emblem, so the home page carries it there. */
+.get-home{display:none}
+@media (max-width:900px){.status .get-top.btn{display:none}.get-home{display:inline-flex}}
+
+/* On phones the room's toolbar is one swipeable row, so the player and the clock stay in view. */
+@media (max-width:640px),(max-height:500px){.bar2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.bar2::-webkit-scrollbar{display:none}.bar2>*{flex:none}.bar2 .btn,.bar2 .seg{white-space:nowrap}.bar2 .where{flex:none;order:9;white-space:nowrap}}
+/* A phone on its side: give the height to the auction. */
+@media (max-height:500px) and (orientation:landscape){:root{--head:54px}.brand{min-height:44px}.brand svg{width:34px;height:34px}.brand b{font-size:21px}.brand i{font-size:14px}.anniv svg{width:46px;height:42px}.anniv small{display:none}.anniv b{font-size:20px;max-width:none;white-space:nowrap}
+.gate{gap:6px;padding-block:8px}.gate svg{width:96px}.gate p:first-of-type{font-size:28px}.gate h2{font-size:20px}.gate .btn{min-height:48px;margin-top:4px;padding:8px 32px;font-size:20px}.gate .quiet{margin:0;font-size:16px}
+.show .em{width:min(42vw,44vh)}.show .a{font-size:40px}.show .m{font-size:26px}
+.bar2{padding-block:10px 4px}.bar2 .btn{min-height:40px;padding:6px 12px;font-size:16px}.bar2 .seg button{min-height:38px}
+.stage{gap:10px;padding-top:8px}.stage .left{gap:10px}.stage .caption{order:1;min-height:0;padding-block:6px}.stage .caption p{font-size:17px}
+.lot{min-height:0}.lot-top{padding-top:6px;font-size:15px}.lot-main{padding:0 14px 6px;gap:12px}.who{gap:2px}.who h1{font-size:28px}.pnotes{display:none}.ring{width:76px;height:76px}.ring span{font-size:34px}
+.paddle{padding:4px 14px}.bidbar{padding:6px 14px calc(6px + var(--sab));flex-wrap:nowrap}.bidbar p{font-size:13px;line-height:1.25}.bidbtn,.passbtn{min-height:46px!important;font-size:21px!important;padding-inline:18px!important;flex:none}}
+@media (max-height:430px) and (orientation:landscape){.lot .nums{display:none}}

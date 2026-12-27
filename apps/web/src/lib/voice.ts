@@ -1,5 +1,5 @@
 import { switchedOn, type Line, type Part } from '@auction/engine/commentary'
-import { EMBED, packed, pref } from './platform.ts'
+import { EMBED, mobileApp, packed, pref } from './platform.ts'
 
 /**
  * Speaks commentary from recordings that ship with the app, so it works on devices with no voice of their own.
@@ -74,6 +74,7 @@ class Voice {
   say(lines: Line[], speed: number) {
     this.speed = speed
     if (!this.on || speed > 4) return
+    if (mobileApp && this.ctx?.state !== 'running') this.wake() // the apps may play sound without a tap first
     void this.load()
     for (const l of lines) {
       clearTimeout(this.later)
