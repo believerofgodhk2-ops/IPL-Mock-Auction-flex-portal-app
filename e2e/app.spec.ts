@@ -375,3 +375,7 @@ test('the top bar fits every width, on the home page and in an auction', async (
   const sweep = async () => { for (let w = 320; w <= 1440; w += 20) { await page.setViewportSize({ width: w, height: 800 }); expect([w, await page.evaluate(() => { const R = (s: string) => document.querySelector(s)!.getBoundingClientRect(), a = R('.brand'), b = R('.anniv'), c = R('.menub'); return [document.documentElement.scrollWidth - innerWidth <= 0, a.right <= b.left + 1, b.right <= c.left + 1, c.right <= innerWidth] })]).toEqual([w, [true, true, true, true]]) } }
   await page.goto('/'); await expect(page.locator('.fr')).toHaveCount(10); await sweep(); await page.setViewportSize({ width: 1280, height: 800 }); await start(page); await page.getByRole('button', { name: 'Pause' }).first().click(); await sweep()
 })
+for (const [w, h] of [[844, 390], [667, 375], [390, 844], [1280, 800]] as const) test(`opening at ${w} by ${h}: both ways in can be pressed`, async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage()
+  for (const name of ['Enter without sound', 'Enter the auction']) { await page.goto('/'); await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() }); await page.reload(); await page.getByRole('button', { name }).click({ timeout: 6000 }); await expect(page.locator('#intro')).toHaveCount(0, { timeout: 15_000 }) }
+})

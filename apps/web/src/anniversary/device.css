@@ -39,3 +39,5 @@ body{padding:0 var(--sar) var(--sab) var(--sal);-webkit-tap-highlight-color:#000
 .lot{min-height:0}.lot-top{padding-top:6px;font-size:15px}.lot-main{padding:0 14px 6px;gap:12px}.who{gap:2px}.who h1{font-size:28px}.pnotes{display:none}.ring{width:76px;height:76px}.ring span{font-size:34px}
 .paddle{padding:4px 14px}.bidbar{padding:6px 14px calc(6px + var(--sab));flex-wrap:nowrap}.bidbar p{font-size:13px;line-height:1.25}.bidbtn,.passbtn{min-height:46px!important;font-size:21px!important;padding-inline:18px!important;flex:none}}
 @media (max-height:430px) and (orientation:landscape){.lot .nums{display:none}}
+/* The gavel of the opening waits unseen, and on a sideways phone it lay over "Enter without sound" and took the taps. */
+#intro svg{pointer-events:none}
