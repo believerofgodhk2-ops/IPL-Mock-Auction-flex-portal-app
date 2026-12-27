@@ -43,3 +43,5 @@ body{padding:0 var(--sar) var(--sab) var(--sal);-webkit-tap-highlight-color:#000
 #intro svg{pointer-events:none}
 /* An iPhone with Safari's bars showing is short, so the banner's trophy shrinks to keep the ways to play in view. */
 @media (max-width:640px) and (max-height:700px) and (orientation:portrait){.hero .trophy,.props{height:100px}}
+/* The card is short on a sideways phone, so UNSOLD leaves room for the player's name and the note under it. */
+@media (max-height:500px) and (orientation:landscape){.verdict.unsold .verdict-in{gap:3px;padding:6px 16px}.verdict.unsold .mark{width:28px}.verdict.unsold .stamp{font-size:40px;border-width:5px;padding:0 18px 4px}.verdict.unsold .v-name{font-size:24px;margin-top:6px;line-height:1.1}.verdict.unsold .muted{font-size:14px;line-height:1.2}}
