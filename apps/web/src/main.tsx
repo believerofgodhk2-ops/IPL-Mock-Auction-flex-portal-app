@@ -1,5 +1,5 @@
 import './lib/polyfills.ts'
-import { Component, StrictMode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { OfficialData, TeamId } from '@auction/engine'
 import '@fontsource/saira-condensed/latin-600.css'
@@ -68,7 +68,7 @@ function Play({ d, state, go }: { d: OfficialData; state: unknown; go: (p: strin
 }
 function RoomGate({ d, code, query, go }: { d: OfficialData; code: string; query: URLSearchParams; go: (p: string) => void }) {
   const [token, setToken] = useState(() => (query.get('token') ? null : pref.get('seat:' + code))), [s, setS] = useState<RemoteSession>(), [, bump] = useState(0), [name, setName] = useState(pref.get('name') ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), asked = useRef(query.get('token') ? { token: query.get('token'), team: query.get('team') } : kept.json<{ token: string | null; team: string | null }>('invite:' + code)), invite = useRef(asked.current?.token ?? null), team = useRef(asked.current?.team ?? null)
-  useEffect(() => { if (query.get('token')) { kept.set('invite:' + code, JSON.stringify(asked.current)); kept.set('path', '/room/' + code); history.replaceState(null, '', '/room/' + code) } }, []) // keep the private link out of history and screenshots
+  useLayoutEffect(() => { if (query.get('token')) { kept.set('invite:' + code, JSON.stringify(asked.current)); kept.set('path', '/room/' + code); history.replaceState(null, '', '/room/' + code) } }, []) // before anything shows, to keep the private link out of history and screenshots
   useEffect(() => { if (!token) return; const x = new RemoteSession(code, token); x.listeners = () => bump(n => n + 1); setS(x); return () => { x.close(); setS(undefined) } }, [token, code])
   const enter = async (spectator: boolean) => { setBusy(true); setErr(''); pref.set('name', name || null); try { const r = await joinRoom(code, { name, spectator, ...(invite.current && !spectator && { invite: invite.current }) }); setToken(r.token) } catch (e) { setErr((e as Error).message) } setBusy(false) }
   if (token && s?.snap) return <Live s={s} d={d} go={go} />
@@ -79,7 +79,7 @@ function RoomGate({ d, code, query, go }: { d: OfficialData; code: string; query
 /** Opens a viewer link. There is nothing to fill in, and no seat is taken. */
 function WatchGate({ d, code, query, go }: { d: OfficialData; code: string; query?: URLSearchParams; go: (p: string) => void }) {
   const [token] = useState(() => query?.get('token') ?? pref.get('watch:' + code)), [s, setS] = useState<RemoteSession | RoomWatch | PollWatch>(), [, bump] = useState(0)
-  useEffect(() => { if (query?.get('token')) { pref.set('watch:' + code, token); kept.set('path', '/watch/' + code); history.replaceState(null, '', '/watch/' + code) } }, []) // keep the token out of history and screenshots
+  useLayoutEffect(() => { if (query?.get('token')) { pref.set('watch:' + code, token); kept.set('path', '/watch/' + code); history.replaceState(null, '', '/watch/' + code) } }, []) // before anything shows, to keep the token out of history and screenshots
   useEffect(() => { if (query && !token) return; let x: RemoteSession | RoomWatch | PollWatch, on = true; const use = (n: typeof x) => { x = n; n.listeners = () => { if (on) bump(k => k + 1) }; setS(n) }
     if (!query) use(new RoomWatch(d, code)); else { const r = new RemoteSession(code, token!, d); r.fallback = () => { r.close(); if (on) use(new PollWatch(code, token!, d)) }; use(r) }
     return () => { on = false; x.close(); setS(undefined) } }, [code, token])
