@@ -96,6 +96,7 @@ jobs:
   ios: # Builds and opens the app on a virtual iPhone and iPad. An installable .ipa needs an Apple certificate; see docs/NATIVE.md.
     needs: native-web
     runs-on: macos-latest
+    permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,16 +118,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-screens, path: shots }
+      - if: always() && github.ref == 'refs/heads/apps' # Its own release, so a long wait for a Mac never holds up the Android files.
+        run: |
+          shopt -s nullglob; [ -d shots ] && (cd shots && zip -qr ../ios-screens.zip .)
+          files=(ios-screens.zip out/*.ipa); gh release create "build-${{ github.run_number }}-ios" --draft --prerelease --title "Test build ${{ github.run_number }} (iOS)" --notes "Automatic test build. Not signed for release." "${files[@]}"
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
   collect: # Puts test builds and pictures on a draft release, which only people who can edit this repository see.
     if: always() && github.ref == 'refs/heads/apps'
-    needs: [android, android-run, ios]
+    needs: [android, android-run]
     runs-on: ubuntu-latest
     permissions: { contents: write, actions: read }
     steps:
       - uses: actions/download-artifact@v4
         with: { path: out }
       - run: |
+          shopt -s nullglob
           for d in out/*-screens*; do (cd "$d" && zip -qr "../../$(basename "$d").zip" .); done
-          cp $(find out/android out/ios-unsigned -name '*.apk' -o -name '*.aab' -o -name '*.ipa') . 2>/dev/null || true
-          gh release create "build-${{ github.run_number }}" --draft --prerelease --title "Test build ${{ github.run_number }}" --notes "Automatic test build. Not signed for release." *.zip *.apk *.aab *.ipa
+          cp $(find out/android -name '*.apk' -o -name '*.aab') . 2>/dev/null || true
+          gh release create "build-${{ github.run_number }}" --draft --prerelease --title "Test build ${{ github.run_number }}" --notes "Automatic test build. Not signed for release." *.zip *.apk *.aab
         env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }

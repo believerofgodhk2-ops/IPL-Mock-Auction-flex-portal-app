@@ -58,7 +58,7 @@ test('commentary: recorded voice plays the right clips without any device voice,
 })
 test('host controls sit under the player card, above live action, and can be hidden @phone', async ({ page }, info) => {
   await page.goto('/new/single?team=CSK'); await page.getByRole('button', { name: 'Go to the briefing' }).click(); await page.getByRole('button', { name: 'Start the auction' }).click(); const host = page.getByRole('region', { name: 'Host controls' }), y = async (n: string) => (await page.getByRole('region', { name: n }).boundingBox())!.y
-  await expect(host).toBeVisible(); expect(await y('Current lot')).toBeLessThan(await y('Host controls')); expect(await y('Host controls')).toBeLessThan(await y('Live action')); const hammer = host.getByRole('button', { name: 'Hammer' }), phone = info.project.name === 'phone'
+  await expect(host).toBeVisible(); expect(await y('Current lot')).toBeLessThan(await y('Host controls')); expect(await y('Host controls')).toBeLessThan(await y('Live action')); const hammer = host.getByRole('button', { name: 'Hammer' }), phone = /phone/.test(info.project.name)
   if (phone) await expect(hammer).toBeHidden(); else await expect(hammer).toBeVisible(); await host.getByRole('button', { name: phone ? 'Show' : 'Hide' }).click(); if (phone) await expect(hammer).toBeVisible(); else await expect(hammer).toBeHidden(); await noSideScroll(page)
 })
 test('opening sequence: enter without sound, then the home screen is usable', async ({ browser }) => {
@@ -230,7 +230,7 @@ test('the auctioneer fills silence, then closes: once, twice, thrice, sold', asy
   const cap = await page.evaluate(() => (window as unknown as { cap: string[] }).cap), i = cap.findLastIndex(x => /^(Mumbai is opening|Mumbai takes the opening|We have an opening bid from Mumbai|The Mumbai Indians open|And Mumbai gets us)/.test(x)); expect(cap[i]).toMatch(/[!.] (\d+ lakh|\d+ crore( \d+)?)!$/); const price = cap[i]!.replace(/^.*?[!.] (?=\d)/, ''), at = (r: RegExp) => cap.findIndex((x, k) => k > i && r.test(x)), order = [at(/other bids|all through|Anybody else/), at(/going once…/i), at(/going twice…/i), at(/SOLD!/)]; expect(order.every(x => x > 0)).toBe(true); expect([...order].sort((a, b) => a - b)).toEqual(order); expect(cap[order[3]!]).toMatch(/SOLD! (To the )?Mumbai Indians!/); expect(cap[order[3]!]).toContain(price)
 })
 test('team banners use jersey fabrics with no lettering, and every name stays readable @phone', async ({ page }) => {
-  await wiki(page, { missing: true }); await page.goto('/'); const kits = await page.locator('.flags li').evaluateAll(e => e.map(x => decodeURIComponent(getComputedStyle(x).getPropertyValue('--kit')))); expect(new Set(kits).size).toBe(10); for (const k of kits) { expect(k).toContain('<svg'); expect(k).not.toMatch(/<text|<image|https?:\/\/(?!www\.w3\.org)/) }
+  await wiki(page, { missing: true }); await page.goto('/'); await expect(page.locator('.flags li')).toHaveCount(10); const kits = await page.locator('.flags li').evaluateAll(e => e.map(x => decodeURIComponent(getComputedStyle(x).getPropertyValue('--kit')))); expect(new Set(kits).size).toBe(10); for (const k of kits) { expect(k).toContain('<svg'); expect(k).not.toMatch(/<text|<image|https?:\/\/(?!www\.w3\.org)/) }
   for (const a of await page.locator('.flags a').all()) expect(await a.evaluate(e => { const s = e.querySelector('span')!; return s.scrollWidth <= e.clientWidth + 1 })).toBe(true); await noSideScroll(page)
 })
 
@@ -342,14 +342,14 @@ test('card borders: nothing above the team strip while bidding, and one complete
     expect(r).toMatchObject({ sides: ['5px', '5px', '5px', '5px'], one: 1, full: true, inner: ['0px', '0px', '0px', '0px'], shadow: 'none' }); if (bright) { await banner('.v-to'); expect(r.colour).toBe(bright) }
   }
 })
-test('install page: opens from the header, shows steps for each device, and offers the Android file only when the server has it @phone', async ({ page }) => {
-  let has = false; await page.route('**/download/*.apk', r => r.fulfill(has ? { status: 200, headers: { 'content-length': '15000000' }, body: '' } : { status: 404 }))
+test('install page: opens from the header, shows steps for each device, and offers the Android file only when the server has it @phone', async ({ browser }) => {
+  const page = await noIntro(await (await browser.newContext({ serviceWorkers: 'block' })).newPage()); let has = false; await page.route('**/download/*.apk', r => r.fulfill(has ? { status: 200, headers: { 'content-length': '15000000' }, body: '' } : { status: 404 }))
   await page.goto('/'); await page.getByRole('button', { name: 'Install app' }).filter({ visible: true }).click(); await expect(page).toHaveURL(/\/install$/); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Install the app'); await expect(page.getByRole('button', { name: 'Install app' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Android' }).click(); await expect(page.getByRole('heading', { name: 'Install from the browser', exact: true })).toBeVisible(); await expect(page.getByRole('link', { name: /Download the Android app/ })).toHaveCount(0); await noSideScroll(page)
   await page.getByRole('button', { name: 'iPhone and iPad' }).click(); await expect(page.getByRole('heading', { name: 'Add to your Home Screen' })).toBeVisible(); await noSideScroll(page); await page.getByRole('button', { name: 'Computer' }).click(); await expect(page.getByRole('heading', { name: 'Send it to your phone' })).toBeVisible(); await noSideScroll(page)
   has = true; await page.reload(); await page.getByRole('button', { name: 'Android' }).click(); await expect(page.getByRole('link', { name: /Download the Android app/ })).toHaveAttribute('href', '/download/IPL-2027-Mock-Auction.apk')
 })
 for (const [w, h] of [[320, 568], [360, 740], [844, 390], [768, 1024], [1920, 1080]] as const) test(`fits a ${w} by ${h} screen: no sideways scroll, and the bid button and clock can be reached`, async ({ page }) => {
-  await page.setViewportSize({ width: w, height: h }); for (const u of ['/', '/install', '/new/single?team=CSK']) { await page.goto(u); await expect(page.locator('main')).toBeVisible(); await noSideScroll(page) }
+  await page.setViewportSize({ width: w, height: h }); for (const u of ['/', '/install', '/new/single?team=CSK']) { await page.goto(u); await expect(page.locator('main h1')).toBeVisible(); await noSideScroll(page) }
   await page.getByRole('button', { name: 'Go to the briefing' }).click(); await noSideScroll(page); await page.getByRole('button', { name: 'Start the auction' }).click(); await expect(page.getByRole('timer')).toBeVisible(); await expect(page.getByRole('button', { name: /^Bid/ })).toBeInViewport({ ratio: 1 }); await noSideScroll(page)
 })

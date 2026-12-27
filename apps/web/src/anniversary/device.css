@@ -11,6 +11,8 @@ body{padding:0 var(--sar) var(--sab) var(--sal);-webkit-tap-highlight-color:#000
 .btn,.brand,.seg,.tabs,.crest{-webkit-user-select:none;user-select:none}
 /* Touch screens have no hover, so a tapped card must not stay lifted. */
 @media (hover:none){.fr:hover,.pickb:hover:enabled,.btn:hover:not(:disabled):not(:active){transform:none}}
+/* On phones and tablets the confetti stands still during an auction. Moving it redraws the whole screen all the time, which costs battery and slows weaker phones. */
+@media (hover:none){body:has(.stage) .backdrop :is(.conf,.side,.dust)::before{animation:none;will-change:auto}}
 /* In the phone apps the opening starts by itself, so its buttons never show. */
 #intro.auto .btn{visibility:hidden}
 
@@ -22,8 +24,8 @@ body{padding:0 var(--sar) var(--sab) var(--sal);-webkit-tap-highlight-color:#000
 .steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--foil);color:#1c1300;font:800 18px/1 var(--disp)}
 .install .data summary{flex-wrap:nowrap}
 /* Narrow headers have no room for the install button beside the emblem, so the home page carries it there. */
-.get-home{display:none}
-@media (max-width:900px){.status .get-top.btn{display:none}.get-home{display:inline-flex}}
+.btn.get-home{display:none}
+@media (max-width:900px){.btn.get-top{display:none}.btn.get-home{display:inline-flex}}
 
 /* On phones the room's toolbar is one swipeable row, so the player and the clock stay in view. */
 @media (max-width:640px),(max-height:500px){.bar2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.bar2::-webkit-scrollbar{display:none}.bar2>*{flex:none}.bar2 .btn,.bar2 .seg{white-space:nowrap}.bar2 .where{flex:none;order:9;white-space:nowrap}}

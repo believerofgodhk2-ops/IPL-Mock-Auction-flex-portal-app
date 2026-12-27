@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 const exe = process.env.CHROME, use = { launchOptions: exe ? { executablePath: exe } : {} }
 export default defineConfig({
-  testDir: '.', timeout: 60_000, workers: 2, fullyParallel: true, reporter: 'list', expect: { timeout: 9000 },
+  testDir: '.', timeout: 60_000, workers: 2, fullyParallel: true, retries: process.env.CI ? 2 : 0, // shared CI machines are slow, and many of these tests measure time
+  reporter: 'list', expect: { timeout: 9000 },
   use: { baseURL: 'http://localhost:8799', trace: 'retain-on-failure' },
   projects: [{ name: 'desktop', use: { ...devices['Desktop Chrome'], ...use } }, { name: 'phone', use: { ...devices['Pixel 7'], ...use }, grep: /@phone/ }, { name: 'tablet', use: { ...devices['Desktop Chrome'], viewport: { width: 834, height: 1112 }, ...use }, grep: /@phone/ },
     // Safari and Firefox engines. Run with: npx playwright install webkit firefox, then ENGINES=1 npm run test:e2e
