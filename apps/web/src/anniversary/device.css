@@ -4,7 +4,10 @@
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:calc(var(--head) + var(--sat) + 16px)}
 body{padding:0 var(--sar) var(--sab) var(--sal);-webkit-tap-highlight-color:#0000}
 .top{padding-top:var(--sat);min-height:calc(var(--head) + var(--sat));margin:0 calc(-1*var(--sar)) 0 calc(-1*var(--sal));padding-left:calc(28px + var(--sal));padding-right:calc(28px + var(--sar))}
-@media (max-width:640px){.top{padding-left:calc(12px + var(--sal));padding-right:calc(12px + var(--sar))}}
+@media (max-width:820px){.top{padding-left:calc(16px + var(--sal));padding-right:calc(16px + var(--sar))}}
+@media (max-width:420px){.top{padding-left:calc(10px + var(--sal));padding-right:calc(10px + var(--sar))}}
+@media (min-width:901px){.top>.menu{right:calc(28px + var(--sar));top:calc(50% + var(--sat)/2)}}
+.menu ul{max-height:calc(100dvh - var(--head) - var(--sat) - 16px);overflow-y:auto}
 .gate{padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));max-height:100%;overflow-y:auto}
 .toasts,.mini{bottom:calc(16px + var(--sab))}
 .btn,.pickb,.seg button,.tabs button,.link{touch-action:manipulation}
@@ -24,8 +27,6 @@ body{padding:0 var(--sar) var(--sab) var(--sal);-webkit-tap-highlight-color:#000
 .steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--foil);color:#1c1300;font:800 18px/1 var(--disp)}
 .install .data summary{flex-wrap:nowrap}
 /* Narrow headers have no room for the install button beside the emblem, so the home page carries it there. */
-.btn.get-home{display:none}
-@media (max-width:900px){.btn.get-top{display:none}.btn.get-home{display:inline-flex}}
 
 /* On phones the room's toolbar is one swipeable row, so the player and the clock stay in view. */
 @media (max-width:640px),(max-height:500px){.bar2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.bar2::-webkit-scrollbar{display:none}.bar2>*{flex:none}.bar2 .btn,.bar2 .seg{white-space:nowrap}.bar2 .where{flex:none;order:9;white-space:nowrap}}

@@ -16,6 +16,9 @@ describe('custom pool import', () => {
     expect(p[0]).toMatchObject({ name: 'Rao, Vihan', base: 50, est: 180, roles: 'OK', capped: true, overseas: false, extra: { Agent: 'Northstar' } }); expect(p[1]).toMatchObject({ base: 100, overseas: true })
     expect(sanitisePool(JSON.parse(JSON.stringify(p)))).toHaveLength(14)
   })
+  it('orders an uploaded list by set, keeps the file order inside a set, and ignores serial numbers', () => {
+    const { rows } = toDraft(parseCsv('List Sr No,Sr No,Set No,Set,Name,Role,Base\n9,9,2,AL1,D,Batter,30\n283,283,1,BA1,B,Batter,30\n4,4,1,BA1,A,Batter,30\n1,1,2,AL1,C,Batter,30')); expect(rows.map(r => r.name)).toEqual(['B', 'A', 'D', 'C'])
+  })
   it('the template itself is valid', () => { expect(validateDraft(toDraft(parseCsv(TEMPLATE)).rows)).toEqual([]) })
   it('reports field errors and cleans markup', () => {
     const { rows } = toDraft(parseCsv('Name,Role,Base\n<b>Al</b>,wizard,1\n,Batter,\nAl,Batter,30\nal,Batter,30')); const e = validateDraft(rows)

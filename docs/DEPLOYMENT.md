@@ -41,7 +41,7 @@ Back up with `sqlite3 auction.sqlite ".backup copy.sqlite"`.
 
 ## Installing
 
-The **Install app** button opens `/install`, with steps for Android, iPhone, iPad and computers (`apps/web/src/screens/install.tsx`). Installing from a browser needs HTTPS (or localhost).
+Open **Menu**, then **Installation guide**, then **Install on this device**. That opens `/install`, with steps for Android, iPhone, iPad and computers (`apps/web/src/screens/install.tsx`). Installing from a browser needs HTTPS (or localhost).
 
 After the first visit, single player works offline. When a new version is deployed, people see an **Update now** message.
 

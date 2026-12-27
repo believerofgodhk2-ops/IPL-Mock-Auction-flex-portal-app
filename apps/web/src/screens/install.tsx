@@ -16,7 +16,7 @@ export function Install({ prompt, go }: { prompt: InstallEvent | null; go: (p: s
   const [dev, setDev] = useState<Device>(guess), [apk, setApk] = useState(0), ui = useUi()
   useEffect(() => { void fetch(APK, { method: 'HEAD' }).then(r => { if (r.ok) setApk(Number(r.headers.get('content-length')) || 1) }).catch(() => {}) }, []) // offline, or a server without the file
   const web = prompt && <Btn kind="gold" onClick={() => void prompt.prompt()}>Install from this browser</Btn>
-  const copy = () => void navigator.clipboard.writeText(location.origin).then(() => ui.toast('Link copied.', 'good'), () => ui.toast('Copying is blocked here. The address is ' + location.origin, 'bad'))
+  const copy = () => void navigator.clipboard.writeText(location.origin + '/install').then(() => ui.toast('Link copied.', 'good'), () => ui.toast('Copying is blocked here. The address is ' + location.origin + '/install', 'bad'))
   return <main id="main" className="install"><h1>Install the app</h1>
     <p className="lead">Play from your home screen, full screen, with single player working offline. It is free, and it also runs in any up-to-date browser without installing.</p>
     <div className="tabs" role="group" aria-label="Your device">{(Object.keys(NAMES) as Device[]).map(d => <button key={d} aria-pressed={dev === d} onClick={() => setDev(d)}>{NAMES[d]}</button>)}</div>
@@ -35,7 +35,7 @@ export function Install({ prompt, go }: { prompt: InstallEvent | null; go: (p: s
 
     {dev === 'computer' && <section aria-label="Computer"><article><h2>Windows, Mac, Linux or Chromebook</h2>{web}
       <Steps><li>In <b>Chrome</b> or <b>Edge</b>, press the install icon at the right of the address bar, or open the menu and look for <b>Install</b>.</li><li>In <b>Safari</b> on a Mac, choose <b>File</b>, then <b>Add to Dock</b>.</li><li>In <b>Firefox</b>, play in the browser. A bookmark works well.</li></Steps></article>
-      <article><h2>Send it to your phone</h2><p>Open this address on the phone, then press <b>Install app</b>.</p><p className="breakable"><b>{location.origin}</b></p><Btn onClick={copy}>Copy link</Btn></article></section>}
+      <article><h2>Send it to your phone</h2><p>Open this address on the phone.</p><p className="breakable"><b>{location.origin}/install</b></p><Btn onClick={copy}>Copy link</Btn></article></section>}
 
     <section aria-label="Help"><h2>If something goes wrong</h2>
       <details className="data"><summary><b>The page takes a minute to open</b></summary><p>The free server goes to sleep when nobody is using it. The first visit wakes it, which can take about a minute. An installed app opens at once, and only live rooms wait for the server.</p></details>

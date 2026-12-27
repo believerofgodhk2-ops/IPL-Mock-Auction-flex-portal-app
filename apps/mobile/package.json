@@ -1,6 +1,6 @@
 {
   "name": "mock-auction-mobile",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "scripts": {
     "web": "node -e \"require('fs').rmSync('www',{recursive:true,force:true});require('fs').cpSync('../web/dist','www',{recursive:true})\"",

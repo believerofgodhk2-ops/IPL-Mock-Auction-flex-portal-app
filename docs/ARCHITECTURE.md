@@ -41,7 +41,7 @@ Quality uses percentiles within the current pool, never fixed rupee amounts, whi
 
 ## Anniversary finish
 
-`apps/web/src/anniversary/grand.css` loads last and holds the stadium lights, pennants, mode cards, buttons and the pitch footer. The header is sticky on every page and a browser test checks it. Team emblems are in `apps/web/src/ui/crest.tsx`: each is an original drawing of a landmark or craft from the franchise's home, not its logo. To use licensed logos, replace the drawing for each team there. Rules for phones, notches and the packaged apps are in `device.css`. Shared drawings (ball, wicket, bat, lamps) are symbols in `apps/web/index.html`.
+`apps/web/src/anniversary/grand.css` loads last and holds the stadium lights, pennants, mode cards, buttons and the pitch footer. `menu.css` and `ui/menu.tsx` hold the top-bar menu with the player list and the installation guide, which open as dialogs so a running auction is never left. The home page starts with the mode choice, and the anniversary banner, teams and data notes follow it. The header is sticky on every page and a browser test checks it. Team emblems are in `apps/web/src/ui/crest.tsx`: each is an original drawing of a landmark or craft from the franchise's home, not its logo. To use licensed logos, replace the drawing for each team there. Rules for phones, notches and the packaged apps are in `device.css`. Shared drawings (ball, wicket, bat, lamps) are symbols in `apps/web/index.html`.
 
 ## Jersey banners
 

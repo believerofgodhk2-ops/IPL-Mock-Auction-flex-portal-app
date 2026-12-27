@@ -1,0 +1,28 @@
+/* Menu in the top bar, its panels, and the opening of the main page. Loaded last. */
+.top>.menu{position:absolute;right:28px;top:50%;transform:translateY(-50%);z-index:3}
+.status::after{content:"";flex:none;width:122px}
+.menub{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 18px;font-size:20px}
+.menub i{width:20px;height:14px;background:linear-gradient(currentColor 0 0) 0 0/100% 2.5px,linear-gradient(currentColor 0 0) 0 50%/100% 2.5px,linear-gradient(currentColor 0 0) 0 100%/100% 2.5px;background-repeat:no-repeat}
+.menu ul{position:absolute;right:0;top:calc(100% + 10px);width:240px;margin:0;padding:8px;list-style:none;border-radius:12px;background:#0f1a5c;box-shadow:inset 0 0 0 2px #ecbd52,0 24px 50px -10px #000}
+.menu ul button{width:100%;min-height:48px;padding:10px 14px;border:0;border-radius:8px;background:none;color:#fff;font:700 20px/1.2 var(--disp);text-align:left;cursor:pointer}
+.menu ul button:hover,.menu ul button:focus-visible{background:#2a45b8}
+.lead-in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px}
+.lead-in h1{font-size:clamp(30px,3.6vw,48px);line-height:1.1;color:#fff}
+.lead-in p{font-size:20px;color:#fff;margin:0}.lead-in .btn{margin-left:auto}
+main>.hero{margin-top:12px}
+#franchises{scroll-margin-top:calc(var(--head) + 16px)}
+.guide,.plist{display:grid;gap:12px;font-size:17px;line-height:1.5}
+.guide h3,.plist h3{margin:10px 0 0;font:700 23px/1.2 var(--disp);color:var(--gold2)}
+.guide ol,.guide ul{margin:0;padding-left:24px;display:grid;gap:8px}.guide ol li{list-style:decimal}.guide ul li{list-style:disc}
+.guide pre{margin:8px 0 0;padding:12px 14px;border-radius:8px;background:#060b26;color:#fff;overflow-x:auto}
+.guide .btn{justify-self:start}.guide b{overflow-wrap:anywhere}
+.plist label{display:grid;gap:6px}.plist input{min-height:48px;width:100%}
+.plist ol{list-style:none;margin:8px 0 0;padding:0}
+.plist li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) auto;gap:4px 16px;align-items:baseline;padding:9px 2px;border-top:1px solid #ffffff24}
+.plist li span:last-child{font-variant-numeric:tabular-nums;color:var(--gold2)}
+@media(max-width:900px){.top>.menu{position:relative;right:auto;top:auto;transform:none;flex:none}.status::after{display:none}}
+@media(max-width:820px){.menub{width:46px;min-height:46px;padding:0;justify-content:center}.menub span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.top{gap:12px;padding-inline:16px}}
+@media(min-width:641px) and (max-width:760px){.anniv b{font-size:21px}.anniv svg{width:62px;height:57px}}
+@media(max-width:640px){.lead-in .btn{margin:6px 0 0;width:100%}.plist li{grid-template-columns:minmax(0,1fr) auto}.plist li span:nth-child(2){grid-row:2}}
+@media(max-width:420px){.top{gap:6px;padding-inline:10px}.brand{gap:5px}.brand svg{width:34px;height:34px}.anniv{gap:4px;min-width:0}.anniv svg{width:42px;height:40px}}
+@media(max-width:360px){.anniv svg{display:none}.brand b{font-size:18px}.brand i{font-size:13px}.anniv b{font-size:14px}}
