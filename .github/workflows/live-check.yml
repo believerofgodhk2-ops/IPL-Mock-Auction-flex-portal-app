@@ -1,0 +1,20 @@
+name: Check the live website
+on: { workflow_dispatch: {} }
+jobs:
+  check: # Run by hand. After 15 quiet minutes it also shows how long the free server takes to wake up.
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env: { SITE: "${{ vars.SERVER_URL || 'https://ipl-mock-auction-flex-portal-app.onrender.com' }}" }
+    steps:
+      - name: Wait for the server to answer
+        run: |
+          for n in $(seq 1 30); do
+            code=$(curl -sS -o body -w '%{http_code} after %{time_total}s' -A 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36' -H 'accept: text/html' -m 100 "$SITE/api/health" || true)
+            echo "$(date -u +%T) try $n: $code $(head -c 120 body | tr -d '\n')"
+            grep -q '"ok":true' body && exit 0; sleep 8
+          done; exit 1
+      - name: Pages and the Android file
+        run: |
+          curl -fsS "$SITE/" | grep -o '<title>[^<]*'
+          curl -fsS -o /dev/null -w 'install page %{http_code}\n' "$SITE/install"
+          curl -fsS -D - -o app.apk "$SITE/download/IPL-2027-Mock-Auction.apk" | grep -iE '^(HTTP|content-)'; sha256sum app.apk
