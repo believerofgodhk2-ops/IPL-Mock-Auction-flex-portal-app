@@ -54,3 +54,10 @@ background:linear-gradient(105deg,color-mix(in srgb,var(--c) 84%,#0a1244),color-
 @media(max-width:700px){.chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.plaque::after{display:none}}
 @media(max-width:560px){.paddle{gap:12px}.paddle .price{font-size:42px}}
+
+/* A table that has stopped to talk before it answers. Only opacity moves. */
+.board .plaque .ctl.think{background:#0b2f6b;border-color:#8fd0ff;color:#fff}
+.chips .think>.plaque{box-shadow:0 0 0 2px #8fd0ff}.chips .think .plaque small{color:#fff;font-weight:700}
+.board .think::after,.chips .think .plaque small::after{content:"\2026";animation:mull 1.2s ease-in-out infinite alternate}
+@keyframes mull{from{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.board .think::after,.chips .think .plaque small::after{animation:none}}

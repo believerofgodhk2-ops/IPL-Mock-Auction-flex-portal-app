@@ -4,6 +4,13 @@ export const increment = (bid: number) => (bid < 100 ? 5 : bid < 200 ? 10 : bid 
 export const requiredBid = (base: number, price: number, hasBid: boolean) => (hasBid ? price + increment(price) : base)
 /** When the closing calls start, in milliseconds left: going once, going twice, last call. */
 export const closingAt = (total: number): [once: number, twice: number, last: number] => total >= 25_000 ? [7600, 5000, 2500] : total >= 14_000 ? [6900, 4600, 2300] : total >= 9000 ? [4900, 3300, 1650] : [3000, 2000, 1000]
+/** Prices that make the whole room react. */
+export const MARKS = [500, 1000, 1500, 2000, 2500, 3000]
+/**
+ * Long contests have a rhythm: every few bids, and whenever a landmark price is passed, both tables draw breath. The engine holds the
+ * AI teams back for a moment and the auctioneer uses it to talk up the contest. `n` is the number of bids so far on this lot.
+ */
+export const breath = (lot: number, n: number, before: number, price: number) => MARKS.some(m => before < m && price >= m) || (n >= 6 && (n + lot) % 5 === 0)
 export const money = (lakh: number) => (lakh === 0 ? '₹0' : lakh >= 100 ? `₹${(lakh / 100).toFixed(2)} Cr` : `₹${lakh} lakh`)
 
 /** Franchise-side limits. Returns null when the franchise can take the player at this price. */

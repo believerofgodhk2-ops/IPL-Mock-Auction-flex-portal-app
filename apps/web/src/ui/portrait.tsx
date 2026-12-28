@@ -11,12 +11,12 @@ export function usePhoto(p: PlayerInfo | undefined): [Photo | null, () => void] 
   useEffect(() => {
     if (!p) return
     let live = true // the short wait skips lookups for players who flash past at 15x
-    const wide = matchMedia('(min-width:1081px)'), go = () => { if (wide.matches) void photoOf(p).then(photo => { if (live && photo) set({ id: p.id, photo }) }) }, t = setTimeout(go, 200); wide.addEventListener('change', go)
-    return () => { live = false; clearTimeout(t); wide.removeEventListener('change', go) }
+    const t = setTimeout(() => void photoOf(p).then(photo => { if (live && photo) set({ id: p.id, photo }) }), 200)
+    return () => { live = false; clearTimeout(t) }
   }, [p?.id])
   return [got && got.id === p?.id ? got.photo : null, () => set(null)]
 }
-/** The initials stay underneath, so the box is never empty and never changes size. */
+/** The initials stay underneath, so the box is never empty and never changes size. It is on every screen, from phones up. */
 export function Portrait({ p, photo, fail }: { p: PlayerInfo; photo: Photo | null; fail: () => void }) {
   const c = photo?.crop, pc = (n: number) => n * 100 + '%'
   return <div className={`photo ${roleClass(p)}${photo ? ' has' : ''}`} aria-hidden={photo ? undefined : true}><span aria-hidden="true">{initials(p.name)}</span>

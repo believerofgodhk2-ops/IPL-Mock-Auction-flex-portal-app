@@ -45,14 +45,14 @@ class Voice {
   }
   private settle() { this.tell(this.ctx?.state === 'running' ? 'ready' : 'tap') }
   /** Gets the clips every auction starts with, ahead of the first player. */
-  load() { if (!this.ctx) return this.settle(); if (this.state !== 'failed') this.settle(); void Promise.all(['common', 'p1', 'p2'].map(f => this.file(f))).then(() => this.fetchAll()) }
+  load() { if (!this.ctx) return this.settle(); if (this.state !== 'failed') this.settle(); void Promise.all(['common', 'p1', 'p2'].map(f => this.file(f))).then(() => this.file('talk')).then(() => this.fetchAll()) }
   private url(f: string) { return `${base}${f}.mp3?v=${this.index.v}` }
   private file(f: string): Promise<AudioBuffer | null> {
     let b = this.bufs.get(f)
     if (!b) {
       b = this.fetch(f).catch(() => { this.bufs.delete(f); this.tell('failed'); return null })
       this.bufs.set(f, b)
-      const sets = [...this.bufs.keys()].filter(k => k !== 'common' && !/^p\d$/.test(k)); if (sets.length > 3) this.bufs.delete(sets[0]!) // decoded audio is large, so keep only recent sets
+      const sets = [...this.bufs.keys()].filter(k => !/^(common|talk|p\d)$/.test(k)); if (sets.length > 3) this.bufs.delete(sets[0]!) // decoded audio is large, so keep only recent sets
     }
     return b
   }
@@ -70,7 +70,7 @@ class Voice {
   set(v: boolean) { this.on = v; pref.set('commentary', v ? null : '0'); if (v) { this.wake(); void this.load(); const l: Line = switchedOn(); this.hear({ ...l, n: 0, speed: 1, at: 0, ms: 900, cut: true }) } else this.stop(); this.tell() }
   level(v: number) { this.volume = v; pref.set('voiceVolume', String(v)); if (this.room) this.room.gain.value = 0.9 * v; this.tell() }
   /** Fetches and decodes what the next few lines need, while the introduction plays. */
-  warm(base: number, set: string) { if (this.on && this.ctx?.state === 'running') for (const f of ['common', base < 200 ? 'p1' : 'p2', base < 200 ? 'p2' : 'p3', set]) if (this.index.files.includes(f)) void this.file(f) }
+  warm(base: number, set: string) { if (this.on && this.ctx?.state === 'running') for (const f of ['common', 'talk', base < 200 ? 'p1' : 'p2', base < 200 ? 'p2' : 'p3', set]) if (this.index.files.includes(f)) void this.file(f) }
   /** Whether the hammer call is still being heard on this device. */
   get hammering() { return this.now?.kind === 'result' || this.queue.some(q => q.kind === 'result') }
   /** Plays a line as sent. `skip` is how much of it has already gone by, for people who join in the middle. */

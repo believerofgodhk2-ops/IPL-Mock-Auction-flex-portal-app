@@ -25,5 +25,9 @@ it("marks a person's last-second bid as late too, and never holds back without A
 })
 it('the auctioneer reacts to a late bid first, then names the right team and price', () => {
   const a = quiet(); bid(a, 'MI'); a.advance(26_000); const was = makeView(a); bid(a, 'GT'); const v = makeView(a), [l] = commentate(was, v, { info: Object.fromEntries(pool.players.map(p => [p.id, p])) }), clips = script(pool.players)
-  expect(l!.kind).toBe('bid'); expect(l!.parts[0]!.clip).toMatch(/^late[0-3]$/); expect(clips[l!.parts[0]!.clip]).toBe(l!.parts[0]!.text); expect(l!.parts[1]!.clip).toBe('at.GT'); expect(l!.parts[2]!.clip).toContain(`h.${v.lot!.price}|`)
+  expect(l!.kind).toBe('bid'); expect(l!.parts[0]!.clip).toMatch(/^late[0-3]$/); expect(clips[l!.parts[0]!.clip]).toBe(l!.parts[0]!.text); expect(l!.parts[1]!.clip).toMatch(/^ln[01]\.GT$/); expect(l!.parts[2]!.clip).toContain(`h.${v.lot!.price}|`)
+})
+it('only the auctioneer mentions a late bid: she still does, and no log line or bid note does', () => {
+  const words = Object.values(script(pool.players)); expect(words).toContain('Wait, wait! A late bid!'); expect(words).toContain('Gujarat comes in late, at')
+  const a = play(30, 1); expect(a.s.results.some(r => r.bids.some(b => b.late))).toBe(true); const shown = [...a.s.log.map(l => l.text), ...a.s.results.flatMap(r => r.bids.map(b => b.reason ?? ''))].join('\n'); expect(shown).not.toMatch(/late bid|comes in late|before the hammer|last[- ](minute|second)/i)
 })

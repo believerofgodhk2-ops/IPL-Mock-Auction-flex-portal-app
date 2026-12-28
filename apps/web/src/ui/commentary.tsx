@@ -18,7 +18,7 @@ export function CommentaryToggle() {
   return <><Btn aria-pressed={v.on} onClick={() => v.set(!v.on)}>{v.on ? 'Commentary voice on' : 'Commentary voice off'}</Btn><Btn aria-pressed={text} onClick={() => captions.set(!text)}>{text ? 'Subtitles on' : 'Subtitles off'}</Btn></>
 }
 /** Plays and shows each line the auctioneer sends. The words are the same for everyone; the switches affect this device only. */
-export function Commentary() {
+export function Commentary({ quiet }: { /** Sound only: the results page shows the closing message itself. */ quiet?: boolean }) {
   const { s, snap } = useSession(), v = useVoice(), text = useCaptions(), view = snap.view, seen = useRef(-1), timers = useRef(new Set<number>()), phase = useRef(view.core.phase), [line, setLine] = useState(''); phase.current = view.core.phase
   useEffect(() => {
     const first = seen.current < 0, last = seen.current, list = view.say; seen.current = Math.max(last, list.at(-1)?.n ?? 0)
@@ -37,9 +37,9 @@ export function Commentary() {
   }, [view.say])
   useEffect(() => { if (view.core.intro && view.lot) v.warm(view.lot.price, view.lot.set) }, [view.core.intro, view.lot?.no, v.state])
   useEffect(() => { if (view.core.paused) v.pause() }, [view.core.paused])
-  useEffect(() => () => { for (const t of timers.current) clearTimeout(t); if (phase.current !== 'ended') voice.stop() }, [])
+  useEffect(() => () => { for (const t of timers.current) clearTimeout(t); if (quiet || phase.current !== 'ended') voice.stop() }, [])
   const note = !v.on ? '' : view.config.speed > 4 ? (text ? 'Text only at 15x.' : '') : { loading: 'Loading the voice.', tap: 'Click or tap anywhere to hear the commentary.', failed: 'The recorded voice could not be loaded. Check your connection, then turn commentary off and on.', ready: '' }[v.state]
-  if (!text && !note) return null
+  if (quiet || (!text && !note)) return null
   return <div className="caption" aria-label="Commentary" role="region">{text && <p>{(v.on && v.speaking?.text) || line || 'Subtitles are on.'}</p>}{note && <small>{note}</small>}</div>
 }
 /** Volume for the voice, shown to spectators. */

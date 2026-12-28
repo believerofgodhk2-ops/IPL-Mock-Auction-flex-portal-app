@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { INTRO, money, ROLE_NAMES, TEAM_IDS, type PlayerInfo, type TeamId, type View } from '@auction/engine'
+import { introTime, money, ROLE_NAMES, TEAM_IDS, type PlayerInfo, type TeamId, type View } from '@auction/engine'
 import { toTop, useKept } from '../lib/keep.ts'
 import { sound } from '../lib/sound.ts'
 import { Btn, Crest, Dialog, roleClass, roleLabel, rolesText, secondary, useAct, useSession } from '../ui/ui.tsx'
@@ -15,12 +15,12 @@ import { ViewAuction } from './share.tsx'
 const C = 2 * Math.PI * 52
 /** Only this component touches the DOM while the clock runs, and only with a dash offset and a number. */
 function Ring() {
-  const { s, snap } = useSession(), arc = useRef<SVGCircleElement>(null), num = useRef<HTMLSpanElement>(null), box = useRef<HTMLDivElement>(null), total = snap.view.lot?.total ?? 30_000, speed = snap.view.config.speed
+  const { s, snap } = useSession(), arc = useRef<SVGCircleElement>(null), num = useRef<HTMLSpanElement>(null), box = useRef<HTMLDivElement>(null), total = snap.view.lot?.total ?? 30_000, speed = snap.view.config.speed, whole = useRef(1); whole.current = introTime(snap.view.lot?.mark)
   useEffect(() => {
     let raf = 0, prev = -1
     const loop = () => {
       const wait = s.introLeft(), left = wait || s.remaining(), sec = Math.ceil(left / 1000), hot = !wait && left > 0 && left <= Math.min(5000, total / 2)
-      if (arc.current) arc.current.style.strokeDashoffset = String(C * (wait ? wait / INTRO : 1 - left / total))
+      if (arc.current) arc.current.style.strokeDashoffset = String(C * (wait ? wait / whole.current : 1 - left / total))
       box.current?.classList.toggle('waiting', wait > 0)
       if (sec !== prev) { if (num.current) num.current.textContent = String(sec); box.current?.classList.toggle('hot', hot); if (hot && speed === 1 && sec < prev) sound.tick(); prev = sec }
       raf = requestAnimationFrame(loop)
@@ -81,10 +81,10 @@ export function LotCard() {
   return <section className={'lot' + state} aria-label="Current lot" data-kit={lot.leader ?? undefined} style={{ ...band(lead?.color ?? '#33497f', lot.leader), ...(last?.team && { '--rim': rim(snap.teams[last.team].color, last.team) }) } as React.CSSProperties}><Wash inside />
     <div className="lot-top"><span>Lot {lot.no}{lot.round === 'accel' ? ', acceleration round' : `, set ${lot.set}`}</span><Credit photo={photo} />{core.paused && <span className="tag warn">{core.pauseReason || 'Paused'}</span>}</div>
     <div className="lot-main"><Portrait p={p} photo={photo} fail={fail} />
-      <div className="who"><h1 style={{ '--name': p.name.length } as React.CSSProperties}><span>{p.name}</span></h1><p className="facts"><b className={`role ${roleClass(p)}`}>{roleLabel(p)}</b><span>{p.country}</span>{p.bats && <span>{p.bats === 'L' ? 'Left' : 'Right'}-handed bat</span>}{p.bowls && p.role !== 'WICKETKEEPER' && <span>{p.bowls}</span>}{p.age && <span>Age {p.age}</span>}<span>{p.capped ? 'Capped' : 'Uncapped'}</span>{p.overseas && <span>Overseas</span>}</p>
+      <div className="who"><h1 style={{ '--name': p.name.length, '--word': Math.max(...p.name.split(/\s+/).map(w => w.length)) } as React.CSSProperties}><span>{p.name}</span></h1><p className="facts"><b className={`role ${roleClass(p)}`}>{roleLabel(p)}</b><span>{p.country}</span>{p.bats && <span>{p.bats === 'L' ? 'Left' : 'Right'}-handed bat</span>}{p.bowls && p.role !== 'WICKETKEEPER' && <span>{p.bowls}</span>}{p.age && <span>Age {p.age}</span>}<span>{p.capped ? 'Capped' : 'Uncapped'}</span>{p.overseas && <span>Overseas</span>}</p>
         <dl className="nums"><div><dt>Base price</dt><dd>{money(p.base)}</dd></div><div><dt>Estimated value</dt><dd>{money(p.est)}</dd></div>{sec && <div><dt>{p.role === 'BATTER' ? 'Bats as' : 'Also'}</dt><dd>{sec}</dd></div>}</dl>
         {(p.notes || p.extra) && <p className="muted pnotes">{[p.notes, ...Object.entries(p.extra ?? {}).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join('. ')}</p>}</div><Ring /></div>
-    <div className="paddle"><div><span>{lead ? <><b className="hb">Highest bid</b>{lot.bids.at(-1)?.late && <b key={lot.bidCount} className="late">Late bid</b>}</> : core.intro ? 'Base price' : 'Opening price'}</span><strong className="price"><Count value={lot.price} /></strong></div>{lead ? <div className="leader"><Crest id={lot.leader!} team={lead} size={84} /><span>{lead.name}{mine && <small>That is you</small>}</span></div> : <div className="leader"><span>{core.intro ? 'Meet the player' : 'No bids yet'}</span></div>}</div>
+    <div className="paddle"><div><span>{lead ? <b className="hb">Highest bid</b> : core.intro ? 'Base price' : 'Opening price'}</span><strong className="price"><Count value={lot.price} /></strong></div>{lead ? <div className="leader"><Crest id={lot.leader!} team={lead} size={84} /><span>{lead.name}{mine && <small>That is you</small>}</span></div> : <div className="leader"><span>{core.intro ? 'Meet the player' : 'No bids yet'}</span></div>}</div>
     {me && <div className="bidbar"><Btn kind="gold" className="bidbtn" disabled={!!why} busy={busy === 'bid'} aria-keyshortcuts="b" onClick={() => void act({ t: 'bid', lot: lot.no, price: core.next })}>Bid {money(core.next)}<kbd>B</kbd></Btn><Btn className="passbtn" disabled={closed || mine || out} title="Final for this player" busy={busy === 'pass'} onClick={() => void act({ t: 'pass', lot: lot.no })}>{out ? 'Passed' : 'Pass'}</Btn><p className="muted">{why || `${money(t!.purse)} left, ${t!.slots} slots, ${t!.overseas} overseas. A pass is final for this player.`}</p></div>}
     {last && config.speed === 1 && <Result last={last} p={p} />}
   </section>
@@ -94,8 +94,8 @@ export function LotCard() {
 export function LiveAction() {
   const { snap } = useSession(), { lot, log, teams, core } = snap.view, [see, setSee] = useKept<TeamId | null>('chip', null)
   if (!lot) return null
-  const p = snap.info[lot.pid]!, acts = log.filter(l => l.lot === lot.no).reverse()
-  const st = (id: TeamId): [string, string] => { const t = teams[id]; return lot.leader === id ? ['lead', core.phase === 'open' ? 'Leading' : 'Highest bid'] : lot.passed.includes(id) ? ['passed', 'Passed'] : t.controller === 'none' ? ['off', 'Not bidding'] : t.slots <= 0 || (p.overseas && t.overseas <= 0) || core.next > t.purse ? ['off', 'Cannot bid'] : ['in', 'In'] }
+  const live = core.phase === 'open' && !core.intro, p = snap.info[lot.pid]!, acts = log.filter(l => l.lot === lot.no).reverse()
+  const st = (id: TeamId): [string, string] => { const t = teams[id]; return lot.leader === id ? ['lead', core.phase === 'open' ? 'Leading' : 'Highest bid'] : lot.passed.includes(id) ? ['passed', 'Passed'] : t.controller === 'none' ? ['off', 'Not bidding'] : t.slots <= 0 || (p.overseas && t.overseas <= 0) || core.next > t.purse ? ['off', 'Cannot bid'] : live && lot.thinking === id ? ['in think', 'Thinking'] : ['in', 'In'] }
   return <section className="action" aria-label="Live action"><h2>Live action: {p.name}</h2><ul className="chips">{TEAM_IDS.map(id => { const [c, l] = st(id); return <Fragment key={id}><li data-kit={id} className={c} style={{ '--t': snap.teams[id].color } as React.CSSProperties}><button className="plaque" title="Show squad" aria-expanded={see === id} aria-controls={`about-${id}`} onClick={() => setSee(see === id ? null : id)}><Crest id={id} team={snap.teams[id]} size={34} /><span><b>{id}</b> <small>{l}</small></span></button></li>{see === id && <li className="about"><TeamDetails id={id} /></li>}</Fragment> })}</ul>
     <ol tabIndex={0} aria-label="Bids and passes on this player">{acts.map(l => <li key={l.n} className={'a-' + l.kind}><Crest id={l.team!} team={snap.teams[l.team!]} size={22} /><span>{l.text}</span></li>)}{!acts.length && <li className="muted">No bids or passes yet.</li>}</ol></section>
 }
@@ -103,9 +103,9 @@ export function LiveAction() {
 export function Scoreboard() {
   const { snap } = useSession(), [open, setOpen] = useKept<TeamId | null>('team', null), v = snap.view, order = [...TEAM_IDS].sort((a, b) => Number(b === snap.me.team) - Number(a === snap.me.team)), live = v.core.phase === 'open'
   return <section className="board" aria-label="Franchises"><header><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg><h2 className="foil">Franchises</h2></header><ul>{order.map(id => {
-    const t = v.teams[id], f = snap.teams[id], on = open === id, lead = live && v.lot?.leader === id, out = live && !!v.lot?.passed.includes(id)
+    const t = v.teams[id], f = snap.teams[id], on = open === id, lead = live && v.lot?.leader === id, out = live && !!v.lot?.passed.includes(id), think = live && v.lot?.thinking === id
     return <li key={id} id={`team-${id}`} data-kit={id} className={lead ? 'lead' : out ? 'out' : ''} style={{ '--t': f.color } as React.CSSProperties}><button className="plaque" aria-expanded={on} onClick={() => setOpen(on ? null : id)}><Crest grand id={id} team={f} size={82} />
-      <span className="grow"><span className="line"><b>{id}</b><small className={`ctl ${t.controller}`}>{lead ? 'Leading' : out ? 'Passed' : id === snap.me.team ? 'You' : { human: 'Human', ai: 'AI', none: 'Not bidding' }[t.controller]}</small><b className="p">{money(t.purse)}</b></span><span className="full one">{f.name}</span><i className="bar"><i style={{ width: `${Math.min(100, (t.purse / Math.max(1, t.startPurse)) * 100)}%` }} /></i><small className="one">{t.slots} slots, {t.overseas} overseas{t.gaps.length ? `. Gaps: ${rolesText(t.gaps.slice(0, 3))}` : '. No gaps'}</small></span></button>
+      <span className="grow"><span className="line"><b>{id}</b><small className={`ctl ${t.controller}${think ? ' think' : ''}`}>{lead ? 'Leading' : out ? 'Passed' : think ? 'Thinking' : id === snap.me.team ? 'You' : { human: 'Human', ai: 'AI', none: 'Not bidding' }[t.controller]}</small><b className="p">{money(t.purse)}</b></span><span className="full one">{f.name}</span><i className="bar"><i style={{ width: `${Math.min(100, (t.purse / Math.max(1, t.startPurse)) * 100)}%` }} /></i><small className="one">{t.slots} slots, {t.overseas} overseas{t.gaps.length ? `. Gaps: ${rolesText(t.gaps.slice(0, 3))}` : '. No gaps'}</small></span></button>
       {on && <div className="signs">{t.signings.length ? <ul className="plain">{t.signings.map(g => <li key={g.pid}><span>{snap.info[g.pid]!.name}</span><b>{money(g.price)}</b></li>)}</ul> : <p className="muted">No signings yet.</p>}{t.gaps.length > 0 && <p className="muted">All gaps: {t.gaps.map(g => ROLE_NAMES[g].toLowerCase()).join(', ')}</p>}</div>}</li> })}</ul></section>
 }
 export function Log() {

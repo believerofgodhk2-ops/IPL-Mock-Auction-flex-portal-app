@@ -1,3 +1,4 @@
+import type { Closing } from './closing.ts'
 import type { Say } from './caller.ts'
 /** All money is an integer number of lakh. All engine time is auction milliseconds, so playback speed never changes the rules. */
 export type RoleCode = 'O' | 'M' | 'F' | 'K' | 'A' | 'P' | 'S'
@@ -16,6 +17,7 @@ export interface PlayerInfo {
 export interface Retained { name: string; roles: string; rating: number; overseas?: boolean }
 export interface Persona { aggression: number; star: number; youth: number }
 export interface Franchise {
+  /** Table temperament. See table.ts. */ temper?: { patience: number; snipe: number; bluff: number; nerve: number }
   name: string; purse: number; slots: number; overseas: number; color: string; ink: string
   refunds: { player: string; lakh: number }[]; persona: Persona; style: string
   boost: Partial<Record<RoleCode, number>>; retained: Retained[]
@@ -35,10 +37,12 @@ export type Controller = 'human' | 'ai' | 'none'
 
 export interface Config { mode: Mode; wisher: boolean; pool: PoolKind; seconds: Seconds; speed: Speed; seed: number; allowDuplicate: boolean }
 export interface Bid { team: TeamId; price: number; seq: number; at: number; wall: number; by: 'human' | 'ai' | 'host'; reason?: string; /** Placed after "going once". */ late?: boolean }
+export interface Mark { first?: boolean; last?: boolean; final?: boolean }
 export interface Lot {
   no: number; pid: string; round: 'main' | 'accel'; set: string; price: number; leader: TeamId | null
   bids: Bid[]; remaining: number; total: number; passed: TeamId[]
   /** Auction time left of the auctioneer's introduction. Bidding opens at zero. */ intro?: number
+  /** Where this player comes in the set, for the auctioneer. `final` means the last set begins with him. */ mark?: Mark
 }
 export interface Result {
   lot: number; pid: string; name: string; set: string; round: 'main' | 'accel'; outcome: 'SOLD' | 'UNSOLD'
@@ -54,7 +58,7 @@ export interface Accel {
   nominations: Record<string, TeamId[]>; decisions: Record<string, 'accepted' | 'rejected'>
   list: string[]; cursor: number; savedAt: number; retry: string[]
 }
-export interface AiPlan { max: number; nextAt: number; out: boolean; reason: string; held: number; bids: number; /** Holding back for the closing calls: strikes when this many milliseconds are left. */ lurk?: number; /** What it could be tempted to at the last moment, when its own limit is below the base price. */ tempt?: number }
+export interface AiPlan { max: number; nextAt: number; out: boolean; reason: string; held: number; bids: number; /** Holding back for the closing calls: strikes when this many milliseconds are left. */ lurk?: number; /** Stopping to talk it over before answering. */ huddle?: boolean; /** How often it has done that, and how close to its limit the last time. */ talks?: number; talkAt?: number; /** Only bidding to make a rival pay more. */ bluff?: boolean; /** What it could be tempted to at the last moment, when its own limit is below the base price. */ tempt?: number }
 export interface AuctionState {
   v: 1; config: Config; phase: Phase; paused: boolean; pauseReason: string
   clock: number; seq: number; nav: number; rng: number
@@ -63,7 +67,8 @@ export interface AuctionState {
   lot: Lot | null; resultLeft: number; last: Result | null; lotNo: number
   accel: Accel; results: Result[]; audit: AuditEntry[]; log: LogEntry[]; logN: number
   plans: Partial<Record<TeamId, AiPlan>>; missed: Partial<Record<TeamId, Partial<Record<RoleCode, string>>>>
-  startedWall: number; endedWall: number; quit: boolean
+  startedWall: number; endedWall: number; quit: boolean; /** The message chosen when the auction ended. */ closing?: Closing
+  /** Set of the last regular lot, and whether the host has jumped to a set by hand. */ markSet?: string; jumped?: boolean
   /** The auctioneer's latest lines (caller.ts). */ say?: Say[]
 }
 

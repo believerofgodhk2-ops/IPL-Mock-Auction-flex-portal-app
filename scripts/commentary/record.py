@@ -16,10 +16,13 @@ k = Kokoro(model, voices)
 # The shape follows reference recordings of a live auctioneer: calls swing widely, coaxing is even, and level and pitch climb
 # towards the hammer. The voice itself is the model's own; nothing of the reference speaker's voice is used.
 STYLE = {'i': (1.12, 224, 9.5, .8), 'n': (.95, 236, 11, .85), 'c': (1.04, 230, 11.5, .82), 'h': (1.08, 262, 13.5, .92), 'k': (1.32, 244, 10, .88), 'at': (1.24, 238, 9, .86), 'to': (1.24, 236, 11, .84), 'wi': (1.22, 236, 11, .84),
-  'nk': (1.18, 236, 11.5, .85), 'ty': (1.16, 240, 11.5, .84), 'bk': (1.1, 246, 11, .8), 'ah': (1.16, 246, 9.5, .8), 'st': (1.04, 236, 10, .8), 'hw': (1.02, 238, 10, .82), 'out': (1.1, 224, 10, .78),
-  'fa': (.98, 264, 13, .95), 'fb': (1.0, 262, 13, .95), 'cg': (1.08, 252, 11.5, .88), 'op': (1.14, 244, 11.5, .87), 'cr': (1.06, 230, 10, .82), 'lk': (1.06, 230, 10, .82)}
+  'nk': (1.18, 236, 11.5, .85), 'ty': (1.16, 240, 11.5, .84), 'bk': (1.1, 246, 11, .8), 'ah': (1.16, 246, 9.5, .8), 'st': (1.04, 236, 10, .8), 'hl': (.94, 220, 9, .76), 'hw': (1.02, 238, 10, .82), 'out': (1.1, 224, 10, .78),
+  'fa': (.98, 264, 13, .95), 'fb': (1.0, 262, 13, .95), 'cg': (1.08, 252, 11.5, .88), 'op': (1.14, 244, 11.5, .87),
+  'th': (.98, 226, 9, .74), 'tk': (1.06, 236, 10, .76), 'bi': (1.18, 252, 12, .9), 'ps': (1.12, 256, 12.5, .9), 'en': (1.18, 248, 12, .88), 'ln': (1.2, 258, 12.5, .91), 'lb': (1.2, 258, 12.5, .91), 'gd': (1.08, 232, 10, .8),
+  'va': (1.18, 246, 11, .87), 'vb': (1.18, 252, 12, .88), 'su': (1.3, 244, 11, .76), 'ld': (1.42, 242, 10.5, .78), 'cr': (1.06, 230, 10, .82), 'lk': (1.06, 230, 10, .82)}
 KINDS = {'late': (1.14, 266, 13.5, .93), 'base': (1.08, 230, 10, .82), 'who': (1.12, 240, 10, .8), 'any': (1.1, 244, 10, .78), 'first': (1.1, 240, 10, .78), 'more': (1.12, 246, 11, .8), 'once': (.86, 236, 9, .72), 'twice': (.82, 246, 10, .78), 'last': (.86, 256, 10.5, .82),
-  'sold': (.9, 270, 13.5, 1), 'unsold': (.94, 214, 9, .8), 'whop': (.94, 262, 13, .95), 'fin': (1.0, 238, 10, .84), 'just': (1.02, 230, 9, .8), 'past': (1.06, 266, 13.5, .95), 'on': (1.1, 240, 10, .8), 'accel': (1.08, 250, 12, .86), 'prep': (1.08, 226, 9, .8), 'end': (1.0, 236, 11, .84)}
+  'sold': (.9, 270, 13.5, 1), 'unsold': (.94, 214, 9, .8), 'whop': (.94, 262, 13, .95), 'fin': (1.0, 238, 10, .84), 'just': (1.02, 230, 9, .8), 'war': (1.16, 264, 13, .93), 'many': (1.16, 258, 12.5, .91), 'now': (1.12, 252, 11.5, .8), 'none': (1.12, 236, 10, .76), 'past': (1.06, 266, 13.5, .95), 'on': (1.1, 240, 10, .8), 'accel': (1.08, 250, 12, .86), 'prep': (1.08, 226, 9, .8), 'end': (1.0, 240, 11.5, .88),
+  'sf': (1.1, 240, 10.5, .82), 'sl': (1.08, 234, 10, .8), 'so': (1.1, 236, 10, .8), 'sz': (1.06, 252, 12, .88), 'zfull': (1.02, 250, 12, .9), 'zshort': (.96, 222, 9, .78), 'zopen': (1.0, 232, 10, .82)}
 TAKES = {'once1': (.95, 1.05, 1.15), 'once2': (1, .98, 1.1), 'twice1': (1.08, 1.05, 1.15), 'twice2': (1.03, .98, 1.05), 'any4': (1.05, 1.03, 1), 'sold1': (.82, 1.03, 1.05)}
 # The pitches above set how each kind of line sits against the others. NATURAL brings them all down together to the voice's own
 # register, so she sounds like herself and the emotion is unchanged. 1 would be about two semitones higher.
@@ -28,6 +31,7 @@ SPECIAL = {'sold1': 'sˈoːʊːld!', 'sold0': 'ænd ðə plˈeɪɚ ɪz… sˈoː
 INTRO = (3.1, 4.4)  # seconds: the engine opens bidding at 4.8
 words = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
 def number(m):
+    if m[0] == '2027': return 'twenty twenty-seven'
     n = int(m[0]); return words[n] if n < 20 else 'twenty thirty forty fifty sixty seventy eighty ninety'.split()[n // 10 - 2] + ('-' + words[n % 10] if n % 10 else '')
 def phonemes(text):
     text = re.sub(r'\d+', number, text); parts = []; run = ''
@@ -73,10 +77,13 @@ for n, i in enumerate(clips):
             a = speak(i, max(.85, t / 3.2) if t < INTRO[0] else t / (INTRO[1] - .1) * (1 + .05 * _))
     sf.write(path(i), a, RATE)
     if n % 100 == 0: print(n, len(clips), flush=True)
+ROOM = {'th0', 'th1', 'th2', 'th3', 'tk0', 'tk1', 'bi', 'ps0', 'ps1', 'ps2', 'en0', 'en1', 'ln0', 'ln1', 'lb0', 'lb1', 'gd0', 'gd1', 'va', 'vb', 'su0', 'su1', 'su2', 'ld0', 'ld1'}  # remarks about the room, in a file of their own so the first sounds stay quick to load
 groups = {}
 def group(i):
     kind, _, v = i.partition('.')
     if kind in ('c', 'h', 'k'): return 'p1' if int(v) < 200 else 'p2' if int(v) < 500 else 'p3' if int(v) < 1000 else 'p4'
+    if kind == 'hl' or re.match(r'(end|zfull|zshort|zopen)\d', i): return 'end'
+    if kind in ROOM or re.match(r'(war|many|now|none)\d', i): return 'talk'
     return sets.get('n.' + v if kind == 'i' else i, 'common')
 for i in clips: groups.setdefault(group(i), []).append(i)
 index = {}; h = hashlib.sha1()

@@ -8,7 +8,7 @@ VITE_SERVER_URL=https://auction.example.com npm run build
 
 Without it the apps still play single player offline, and multiplayer is switched off. Pushing to GitHub with the repository variable `SERVER_URL` set makes CI build every package below.
 
-The apps carry the whole portal inside them, so single player works with no connection. Inside the app the opening sequence plays by itself, the screen stays awake during an auction, exports open the share sheet, and Android's back button asks before leaving an auction. That code is `apps/web/src/lib/mobile.ts`. Icons and launch screens come from `node scripts/icons.mjs`.
+The apps carry the whole portal inside them, so single player works with no connection. Inside the app the opening sequence plays by itself, the screen stays awake during an auction, exports open the share sheet, and Android's back button asks before leaving an auction. That code is `apps/web/src/lib/mobile.ts`. Icons and launch screens come from `node scripts/icons.mjs`, which uses the emblem in `scripts/logo.mjs`.
 
 ## Android (7.0 or newer)
 

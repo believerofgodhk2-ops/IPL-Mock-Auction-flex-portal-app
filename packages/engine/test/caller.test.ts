@@ -28,7 +28,7 @@ describe('the auctioneer', () => {
     for (const x of r.said) { expect(x.text).toBe(x.parts.map(p => p.text).join(' ')); expect(x.ms).toBe(plan(x.parts, x, x.speed, clips).ms) }
   })
   for (const speed of [1, 4] as const) it(`never brings up the next player before the hammer call has finished, at ${speed}x`, () => {
-    const r = run({ speed }); r.H({ t: 'start' }); r.go(speed === 1 ? 900_000 : 400_000); const calls = r.said.filter(x => x.kind === 'result'); let checked = 0, long = 0
+    const r = run({ speed }); r.H({ t: 'start' }); r.go(speed === 1 ? 1_000_000 : 400_000); const calls = r.said.filter(x => x.kind === 'result'); let checked = 0, long = 0
     for (const x of calls) { const next = r.phases.find(p => p.phase === 'open' && p.at > x.at); if (!next) continue; checked++; expect(next.at).toBeGreaterThanOrEqual(x.at + x.ms); if (speed === 1) { expect(next.at - x.at).toBeGreaterThanOrEqual(6700); expect(next.at - x.at - x.ms).toBeLessThan(6800); if (x.ms > 5600) long++ } }
     expect(checked).toBeGreaterThanOrEqual(8); if (speed === 1) expect(long).toBeGreaterThan(0)
     // and nothing cuts a hammer call off
@@ -40,7 +40,7 @@ describe('the auctioneer', () => {
     const bids = r.a.s.results.flatMap(x => x.bids), prices = new Set(bids.map(b => spokenMoney(b.price))); for (const x of r.said) if (x.kind === 'result' && /SOLD/.test(x.text)) expect([...prices].some(p => x.text.includes(p + '!'))).toBe(true)
   })
   it('a host who moves on at once is not kept waiting, and the line for the next player cuts in', () => {
-    const r = run(); r.H({ t: 'start' }); r.go(6000); r.a.act(as('MI'), { t: 'bid', lot: r.a.s.lot!.no, price: r.a.nextPrice() }); r.look(); if (r.a.s.lot!.leader) r.H({ t: 'hammer' }); r.go(1000); r.H({ t: 'nextPlayer' }); expect(r.said.at(-1)).toMatchObject({ kind: 'intro', cut: true })
+    const r = run(); r.H({ t: 'start' }); r.go(8000); r.a.act(as('MI'), { t: 'bid', lot: r.a.s.lot!.no, price: r.a.nextPrice() }); r.look(); if (r.a.s.lot!.leader) r.H({ t: 'hammer' }); r.go(1000); r.H({ t: 'nextPlayer' }); expect(r.said.at(-1)).toMatchObject({ kind: 'intro', cut: true })
   })
   it('says an interrupted line again after a reload', () => {
     const r = run(); r.H({ t: 'start' }); r.go(1000); const x = r.said.at(-1)!, b = new Auction(pool, structuredClone(r.a.s)), c = new Caller(b, clips, () => 99); c.see(makeView(b), 0); c.resume(r.now, 0); expect(b.s.say!.at(-1)).toMatchObject({ kind: x.kind, text: x.text, n: x.n + 1 })
