@@ -6,7 +6,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit()
 let win
 const open = () => {
-  win = new BrowserWindow({ width: 1360, height: 900, minWidth: 380, minHeight: 600, backgroundColor: '#0a1633', autoHideMenuBar: true, icon: join(__dirname, 'build/icon.png'), webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } })
+  win = new BrowserWindow({ width: 1360, height: 900, minWidth: 380, minHeight: 600, backgroundColor: '#0a1457', autoHideMenuBar: true, icon: join(__dirname, 'build/icon.png'), webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } })
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' } })
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://auction/')) e.preventDefault() })
   win.loadURL('app://auction/')

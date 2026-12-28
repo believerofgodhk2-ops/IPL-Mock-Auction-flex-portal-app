@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { money, TEAM_IDS, type Franchise, type PlayerInfo, type Records, type TeamId } from '@auction/engine'
+import { money, TEAM_IDS, type Closing, type Franchise, type PlayerInfo, type Records, type TeamId } from '@auction/engine'
+import { closingText } from '@auction/engine/commentary'
 import { biggest, liveResults, squads, toCsv, toJson } from '@auction/engine/export'
 import { EMBED, saveFile } from '../lib/platform.ts'
 import { toTop, useKept } from '../lib/keep.ts'
@@ -16,14 +17,15 @@ async function pdf(rec: Records, info: Record<string, PlayerInfo>, purses: Recor
   for (let i = 1; i <= d.getNumberOfPages(); i++) { d.setPage(i); d.setFontSize(8); d.setTextColor(120); d.text(`${i} of ${d.getNumberOfPages()}`, 540, 822) }
   return d.output('blob')
 }
-export function Results({ load, info, teams, purses, again, home, watch }: { load: () => Promise<Records>; info: Record<string, PlayerInfo>; teams: Record<TeamId, Franchise>; purses: Record<TeamId, number>; again?: (seed: number) => void; home: () => void; watch?: boolean }) {
+export function Results({ load, info, teams, purses, again, home, watch, closing }: { /** Known at once from the live auction; a saved one has it in its record. */ closing?: Closing;  load: () => Promise<Records>; info: Record<string, PlayerInfo>; teams: Record<TeamId, Franchise>; purses: Record<TeamId, number>; again?: (seed: number) => void; home: () => void; watch?: boolean }) {
   const ui = useUi(), [rec, setRec] = useState<Records>(), [err, setErr] = useState(''), [tab, setTab] = useKept<'squads' | 'lots' | 'audit'>('tab', 'squads'), [q, setQ] = useKept('q', ''), [flt, setFlt] = useKept('flt', 'all'), [open, setOpen] = useKept('lot', 0), [copy, setCopy] = useState(''), [page, setPage] = useKept('page', 0)
   useEffect(() => { toTop(); load().then(setRec, e => setErr((e as Error).message)) }, [])
-  if (!rec) return <main id="main"><h1>Results</h1><p>{err || 'Loading the records.'}</p></main>
+  const end = rec?.closing ?? closing, word = end && <p className={`closing ${end.kind}`} role="status">{closingText(end)}</p>
+  if (!rec) return <main id="main"><h1>Results</h1>{word}<p>{err || 'Loading the records.'}</p></main>
   const live = liveResults(rec), sold = live.filter(r => r.team), sq = squads(rec), stamp = new Date(rec.endedWall || Date.now()).toISOString().slice(0, 10), name = `ipl-2027-mock-auction-${stamp}`
   const out = async (k: 'csv' | 'json' | 'pdf') => { try { if (k === 'pdf') return await saveFile(name + '.pdf', await pdf(rec, info, purses)); const text = k === 'csv' ? toCsv(rec, info) : toJson(rec, info, purses); if (EMBED) setCopy(text); else await saveFile(`${name}.${k}`, new Blob([text], { type: k === 'csv' ? 'text/csv' : 'application/json' })) } catch (e) { ui.toast('Export failed: ' + (e as Error).message, 'bad') } }
   const rows = live.filter(r => (flt === 'all' || r.outcome === flt || r.team === flt) && r.name.toLowerCase().includes(q.toLowerCase())), PER = 50, pg = Math.min(page, Math.max(0, Math.ceil(rows.length / PER) - 1))
-  return <main id="main" className="results"><h1>Auction results</h1><p className="lead">{sold.length} sold, {live.length - sold.length} unsold, {money(sold.reduce((a, r) => a + r.price, 0))} spent.{rec.quit ? ' The host ended this auction early.' : ''}</p>
+  return <main id="main" className="results"><h1>Auction results</h1>{word}<p className="lead">{sold.length} sold, {live.length - sold.length} unsold, {money(sold.reduce((a, r) => a + r.price, 0))} spent.{rec.quit ? ' The host finished this auction.' : ''}</p>
     <div className="row"><Btn kind="gold" onClick={() => void out('csv')}>{EMBED ? 'Copy CSV' : 'Export CSV'}</Btn><Btn onClick={() => void out('json')}>{EMBED ? 'Copy JSON' : 'Export JSON'}</Btn>{!EMBED && <Btn onClick={() => void out('pdf')}>Export PDF</Btn>}{again && <Btn onClick={() => again(rec.config.seed)}>Replay this seed</Btn>}<Btn kind="quiet" onClick={home}>{watch ? 'Leave auction' : 'Home'}</Btn></div>
     <section><h2>Biggest buys</h2><ol className="big">{biggest(rec, 8).map((r, _i, a) => <li key={r.lot} style={{ '--t': teams[r.team!].color } as React.CSSProperties}><span>{r.name}</span><i><i style={{ width: `${(r.price / a[0]!.price) * 100}%` }} /></i><b>{r.team} {money(r.price)}</b></li>)}</ol>{!sold.length && <p className="muted">Nobody was sold.</p>}</section>
     <div className="tabs" role="group" aria-label="Result views">{([['squads', 'Squads'], ['lots', 'Every lot'], ['audit', 'Audit log']] as const).filter(x => !watch || x[0] !== 'audit').map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
