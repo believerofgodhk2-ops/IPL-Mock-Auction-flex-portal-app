@@ -28,6 +28,9 @@ body:has(.wash i) .backdrop i::before{animation-play-state:paused}
 /* Spectator view and viewer links */
 .watchtag{background:#ecbd52;color:#1c1300;font-weight:700;white-space:nowrap}
 .linkbox{display:flex;gap:10px;flex-wrap:wrap}.linkbox input{flex:1 1 240px;min-width:0}
-.viewlink{display:grid;gap:10px;justify-items:start}.viewlink .linkbox,.viewlink .note,.viewlink>p{width:100%;margin:0}
+.viewlink{display:grid;gap:10px;justify-items:start}.viewlink .invite,.viewlink .linkbox,.viewlink .note,.viewlink>p{width:100%;margin:0}
+.invite{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}.invite>div{display:grid;align-content:start;gap:8px;padding:14px 16px;background:#0d1a55;border-radius:12px;min-width:0}.invite h3{margin:0;font-size:17px}
+.codebox{justify-items:center;text-align:center;box-shadow:inset 0 0 0 2px var(--gold)}.codebox output{font:700 clamp(32px,8vw,40px)/1.1 var(--disp);letter-spacing:.14em;margin-right:-.14em;color:#fff;user-select:all;white-space:nowrap}
+@media(max-width:640px){.invite{grid-template-columns:minmax(0,1fr)}}
 .vol{display:grid;gap:6px}.vol input{width:100%;height:44px;accent-color:#ecbd52;padding:0}
 .wpurses{list-style:none;margin:0;padding:0;display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}.wpurses li{display:flex;align-items:center;gap:12px}.wpurses small{display:block}

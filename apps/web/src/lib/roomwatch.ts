@@ -15,7 +15,7 @@ export class RoomWatch extends Far implements Session {
       const room = await claude?.use('room'); if (!room) return this.say('Live viewing is not available here. Open the link on claude.ai while signed in to an account that can see this portal.')
       const r = await room.join('watch-' + code); if (this.dead) return void r.leave()
       this.room = r; this.off.push(r.on('feed', m => { this.work = this.work.then(() => this.hear(m.data)).catch(() => this.again()) }, () => { if (this.snap) this.emit({ conn: 'closed', closed: 'The connection to this auction ended.' }) }))
-      this.say('Waiting for the host. The auction appears here as soon as they are live.')
+      this.say('Waiting for the host. The auction appears here as soon as they are live. If nothing happens, check the code or link.')
     } catch { this.say('This auction could not be opened. Reload the page to try again.') }
   }
   private again() { this.whole = false; void this.room?.presence({ need: ++this.asks }).catch(() => {}) }
