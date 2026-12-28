@@ -27,6 +27,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
       - run: npx playwright install --with-deps ${{ matrix.project == 'firefox' && 'firefox' || 'webkit' }}
+      - name: Virtual sound card # Firefox plays nothing at all on a machine without one, and the tests listen for the commentary.
+        if: matrix.project == 'firefox'
+        run: sudo apt-get install -y pulseaudio && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink && pactl info
       - run: npx playwright test -c e2e/playwright.config.ts --workers 1 --project ${{ matrix.project }}
         env: { ENGINES: "1" }
   native-web: # Web bundle for the native apps, with the multiplayer address baked in.
