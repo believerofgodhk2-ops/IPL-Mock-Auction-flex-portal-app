@@ -162,7 +162,7 @@ The highest bid, amount and team name are pure white for every team, during bidd
 
 ## Audiences of any size
 
-**View Auction** gives the link. In single player, opening it starts sharing. In a room, the host opening it creates the link, and from then on every participant gets the same link from the same button. Only the host can replace it. Nobody approves viewers, and they can arrive before the start or at any point after it. `POST /api/rooms/CODE/watch` gives the same access to someone who has only the room code.
+**View Auction** shows the room code and the link together (`Invite` in `share.tsx`, used by both modes). In single player, opening it starts sharing. In a room, the host opening it creates the link, and from then on every participant gets the same link from the same button. Only the host can replace it. Nobody approves viewers, and they can arrive before the start or at any point after it. `POST /api/rooms/CODE/watch` gives the same access to someone who has only the code, for rooms and shared single-player auctions alike. Replacing the link in single player also gives a new code, because the old link has the old code in it. A room keeps its code, since players join with it. Inside Claude the code is the end of the link (`#watch-code`) in capitals, and Spectate accepts it there too.
 
 `packages/server/src/audience.ts` carries the feed for rooms and shared single-player auctions, with no limit in the code:
 

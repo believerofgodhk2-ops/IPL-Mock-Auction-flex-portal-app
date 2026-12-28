@@ -4,22 +4,25 @@ import type { LocalSession } from '../lib/session.ts'
 import { Btn, Dialog, useSession, useUi } from '../ui/ui.tsx'
 
 const people = (n: number, more?: boolean) => (n === 1 && !more ? '1 person watching' : `${n.toLocaleString('en-IN')}${more ? '+' : ''} people watching`)
-function LinkBox({ url }: { url: string }) {
-  const ui = useUi(), [hand, setHand] = useState(false)
-  const copy = async () => { try { await navigator.clipboard.writeText(url); ui.toast('Viewer link copied.', 'good') } catch { setHand(true) } }
-  const share = typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches ? () => void navigator.share({ title: 'IPL 2027 Mock Auction', text: 'Watch the auction live', url }).catch(() => {}) : null
-  return <><div className="linkbox"><input readOnly value={url || 'Creating link'} aria-label="Viewer link" onFocus={e => e.target.select()} /><Btn kind="gold" disabled={!url} onClick={() => void copy()}>Copy viewer link</Btn>{share && <Btn disabled={!url} onClick={share}>Share</Btn>}</div>{hand && <p className="muted">Select the link and copy it yourself.</p>}</>
+/** The room code and the viewer link, side by side. Both modes use it, so they always look and work the same. */
+function Invite({ code, url }: { code: string; url: string }) {
+  const ui = useUi(), [hand, setHand] = useState('')
+  const copy = async (what: string, name: string) => { try { await navigator.clipboard.writeText(what); ui.toast(`${name} copied.`, 'good') } catch { setHand(name.toLowerCase()) } }
+  const share = typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches ? () => void navigator.share({ title: 'IPL 2027 Mock Auction', text: `Watch the auction live. Room code: ${code}`, url }).catch(() => {}) : null
+  return <><div className="invite"><div className="codebox"><h3 id="room-code">Room code</h3><output aria-labelledby="room-code">{code || '······'}</output><Btn disabled={!code} onClick={() => void copy(code, 'Room code')}>Copy code</Btn></div>
+    <div className="linkpart"><h3>Viewer link</h3><div className="linkbox"><input readOnly value={url || 'Creating link'} aria-label="Viewer link" onFocus={e => e.target.select()} /><Btn kind="gold" disabled={!url} onClick={() => void copy(url, 'Viewer link')}>Copy viewer link</Btn>{share && <Btn disabled={!url} onClick={share}>Share</Btn>}</div></div></div>{hand && <p className="muted">Select the {hand} and copy it yourself.</p>}<p className="muted">To use the code, open the portal, choose Spectate and type it in. The link opens the auction directly.</p></>
 }
-const WARN = 'Replace the viewer link? Everyone watching with the old one is disconnected.'
-const WHAT = 'Anyone with this link can watch and listen, before the auction starts or while it is live. No name, seat or approval is needed, and there is no limit on how many can watch. They cannot bid or change anything.'
+const WARN = 'Replace the room code and viewer link? Everyone watching with the old ones is disconnected.'
+const ROOM_WARN = 'Replace the viewer link? Everyone watching with the old one is disconnected. The room code stays the same, so anyone who has it can still watch.'
+const WHAT = 'Anyone with this code or link can watch and listen, before the auction starts or while it is live. No name, seat or approval is needed, and there is no limit on how many can watch. They cannot bid or change anything.'
 
 /** Multiplayer: the host creates the link by opening this, and from then on everyone taking part can share it. */
 function RoomShare() {
   const { s, snap } = useSession(), ui = useUi(), host = snap.me.host, open = !!snap.room?.open, [url, setUrl] = useState(''), [err, setErr] = useState('')
   useEffect(() => { if (snap.conn !== 'online' || (!host && !open)) return; let on = true; void s.ask({ t: 'viewer' }).then(r => { if (!on) return; if (r.ok) { setUrl(r.url ?? ''); setErr('') } else setErr(r.error) }); return () => { on = false } }, [s, snap.conn, host, open])
-  const renew = async () => { if (!(await ui.confirm(WARN, 'Replace link'))) return; const r = await s.ask({ t: 'viewer', renew: true }); if (r.ok) { setUrl(r.url ?? ''); ui.toast('New viewer link ready.', 'good') } else ui.toast(r.error, 'bad') }
-  if (!host && !open) return <p>The host has not opened this auction to viewers yet. When they do, the link appears here for you to share too.</p>
-  return <div className="stack viewlink"><p>{WHAT}</p><LinkBox url={url} />{err && <p className="bad" role="alert">{err}</p>}<p role="status"><b>{people(snap.room?.viewers ?? 0, snap.room?.more)}.</b></p>{host ? <><p className="muted">Everyone taking part can share this link too.</p><Btn onClick={() => void renew()}>Replace link</Btn></> : null}</div>
+  const renew = async () => { if (!(await ui.confirm(ROOM_WARN, 'Replace link'))) return; const r = await s.ask({ t: 'viewer', renew: true }); if (r.ok) { setUrl(r.url ?? ''); ui.toast('New viewer link ready.', 'good') } else ui.toast(r.error, 'bad') }
+  if (!host && !open) return <p>The host has not opened this auction to viewers yet. When they do, the room code and link appear here for you to share too.</p>
+  return <div className="stack viewlink"><p>{WHAT}</p><Invite code={snap.room!.code} url={url} />{err && <p className="bad" role="alert">{err}</p>}<p role="status"><b>{people(snap.room?.viewers ?? 0, snap.room?.more)}.</b></p>{host ? <><p className="muted">Everyone taking part can share these too.{snap.room?.mode === 'open' && ' This is an open lobby, so the code also lets people join and take a free franchise. Send the link to people who should only watch.'}</p><Btn onClick={() => void renew()}>Replace link</Btn></> : null}</div>
 }
 /** Single player: the auction runs in this browser, and opening this starts sharing it. */
 function SingleShare({ share, preview }: { share: Share; preview?: () => void }) {
@@ -27,9 +30,9 @@ function SingleShare({ share, preview }: { share: Share; preview?: () => void })
   const ui = useUi(), [pass, setPass] = useState(''), on = share.state === 'live' || share.state === 'lost'
   useEffect(() => { if (CARRIER && share.state === 'off' && !share.needPass) void share.start() }, [])
   return <div className="stack viewlink">
-    {CARRIER === null ? <p className="note">Viewer links need the portal running on its server, or opened inside Claude. This file has neither, so only the preview works here.</p> : <p>{CARRIER === 'claude' ? 'Anyone you give access to can watch and listen, before the auction starts or while it is live. They cannot bid or change anything.' : WHAT}</p>}
-    {CARRIER && !on && <>{share.error && <p className="bad" role="alert">{share.error}</p>}{share.needPass && <label>Host passcode<input type="password" value={pass} autoComplete="off" onChange={e => setPass(e.target.value)} /></label>}<Btn kind="gold" busy={share.state === 'starting'} onClick={() => void share.start(pass || undefined)}>Create viewer link</Btn></>}
-    {on && <><LinkBox url={share.url} /><p role="status"><b>{share.state === 'lost' ? 'Connection lost. Reconnecting your viewers.' : `Live. ${people(share.viewers, share.more)}.`}</b></p>
+    {CARRIER === null ? <p className="note">Room codes and viewer links need the portal running on its server, or opened inside Claude. This file has neither, so only the preview works here.</p> : <p>{CARRIER === 'claude' ? 'Anyone you give access to can watch and listen with this code or link, before the auction starts or while it is live. They cannot bid or change anything.' : WHAT}</p>}
+    {CARRIER && !on && <>{share.error && <p className="bad" role="alert">{share.error}</p>}{share.needPass && <label>Host passcode<input type="password" value={pass} autoComplete="off" onChange={e => setPass(e.target.value)} /></label>}<Btn kind="gold" busy={share.state === 'starting'} onClick={() => void share.start(pass || undefined)}>Create room code and link</Btn></>}
+    {on && <><Invite code={share.code} url={share.url} /><p role="status"><b>{share.state === 'lost' ? 'Connection lost. Reconnecting your viewers.' : `Live. ${people(share.viewers, share.more)}.`}</b></p>
       <p className="muted">{CARRIER === 'claude' ? 'Viewers must be signed in to Claude and able to open this portal. Give them access from the Share menu first. Keep this page open while they watch.' : 'Keep this page open while they watch. If you close it, they wait for you to come back.'}</p>
       <div className="row"><Btn onClick={async () => { if (await ui.confirm(WARN, 'Replace link')) void share.renew() }}>Replace link</Btn><Btn kind="danger" onClick={async () => { if (await ui.confirm('Stop sharing? Everyone watching is disconnected.', 'Stop sharing')) share.stop() }}>Stop sharing</Btn></div></>}
     {preview && <><h3>See what viewers see</h3><p className="muted">Shows the spectator view on this screen, which also suits a projector or TV. Your own team does not bid while it is open.</p><Btn onClick={preview}>Open spectator view</Btn></>}</div>

@@ -38,7 +38,7 @@ import { Commentary } from './ui/commentary.tsx'
 
 function useRoute() {
   // Inside Claude only a plain #name reaches the page, so a viewer link there ends in #watch-code.
-  const read = () => { const w = IN_CLAUDE && location.hash.match(/^#watch-([a-z2-9]{8})$/); return w ? '/live/' + w[1] : EMBED ? (REFRESHED && kept.get('path')) || '/' : location.pathname + location.search }, [r, setR] = useState(() => { const path = read(), at = path.replace(/\?.*token=.*/, ''); if (!REFRESHED || kept.get('path') !== at) { kept.go(at); kept.set('live', null) } return { path, state: undefined as unknown } })
+  const read = () => { const w = IN_CLAUDE && location.hash.match(/^#watch-([a-z2-9]{6})$/); return w ? '/live/' + w[1] : EMBED ? (REFRESHED && kept.get('path')) || '/' : location.pathname + location.search }, [r, setR] = useState(() => { const path = read(), at = path.replace(/\?.*token=.*/, ''); if (!REFRESHED || kept.get('path') !== at) { kept.go(at); kept.set('live', null) } return { path, state: undefined as unknown } })
   useEffect(() => { const f = () => { const path = read(); kept.go(path); setR({ path, state: undefined }) }; addEventListener('popstate', f); if (IN_CLAUDE) addEventListener('hashchange', f); return () => { removeEventListener('popstate', f); removeEventListener('hashchange', f) } }, [])
   const go = useCallback((path: string, state?: unknown) => { if (!EMBED) history.pushState(null, '', path); kept.go(path.replace(/\?.*token=.*/, '')); setR({ path, state }); scrollTo(0, 0) }, [])
   return { ...r, go }
@@ -96,7 +96,7 @@ function Shell() {
     navigator.serviceWorker.register('/sw.js').then(r => { const see = (w: ServiceWorker | null) => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) setUpd(w) }) }; if (r.waiting && navigator.serviceWorker.controller) setUpd(r.waiting); see(r.installing); r.addEventListener('updatefound', () => see(r.installing)) }).catch(() => {})
     let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true })
   }, [])
-  const [p, qs] = path.split('?'), query = useMemo(() => new URLSearchParams(qs), [qs]), room = p!.match(/^\/room\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase(), seen = p!.match(/^\/watch\/([A-Z0-9]{6})\/?$/)?.[1], shared = p!.match(/^\/live\/([a-z2-9]{8})$/)?.[1], live = p === '/play' || !!room || !!seen || !!shared
+  const [p, qs] = path.split('?'), query = useMemo(() => new URLSearchParams(qs), [qs]), room = p!.match(/^\/room\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase(), seen = p!.match(/^\/watch\/([A-Z0-9]{6})\/?$/)?.[1], shared = p!.match(/^\/live\/([a-z2-9]{6})$/)?.[1], live = p === '/play' || !!room || !!seen || !!shared
   return <><a className="skip" href="#main">Skip to content</a>
     <header className="top"><svg className="hl l" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><svg className="hl r" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><button className="brand" onClick={() => !live && go('/')} title="Go home"><svg viewBox="0 0 232 244" aria-hidden="true"><use href="#mark" /></svg><span><b>IPL 2027</b><i>Mock Auction</i></span></button>
       <div className="anniv"><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg><span><b className="foil">IPL <em>20th</em> Anniversary</b><small>Twenty seasons, 2008 to 2027</small></span></div>

@@ -80,3 +80,11 @@ it('the server speaks once for the whole room: host, bidders, live viewers and c
   const say = host.view!.say; expect(say.map(x => x.kind)).toEqual(expect.arrayContaining(['intro', 'result'])); expect(v.view!.say).toEqual(say); expect(say.at(-1)!.ms).toBeGreaterThan(2500); expect(say.at(-1)!.text).toMatch(/SOLD! (To the )?Chennai Super Kings!/)
   const page = (await (await fetch(`http://localhost:${srv!.port}/api/watch/${code}/state?token=${encodeURIComponent(link(url))}`)).json()) as { view: View }; expect(page.view.say.at(-1)).toEqual(say.at(-1))
 })
+it('a single-player auction has a room code that works like a room\'s, until the host replaces it', async () => {
+  await boot({ secret: 's' }); const s = await post('/api/share', {}), h = new C(s.token); await until(() => h.msgs.length); h.send({ t: 'full', view: makeView(Auction.create(poolDef(null), { mode: 'single', wisher: false, pool: 'official', seconds: 30, speed: 1, seed: 5, allowDuplicate: false }, { CSK: 'human' })) })
+  expect(s.code).toMatch(/^[A-Z2-9]{6}$/); const byCode = await post(`/api/rooms/${s.code.toLowerCase()}/watch`, {}); expect(byCode.url).toBe(s.url); const v = new C(link(byCode.url)); await until(() => v.view)
+  expect(await post(`/api/rooms/${s.code}/join`, { name: 'x' })).toMatchObject({ status: 403, error: expect.stringMatching(/Choose Spectate/) })
+  const n = await post('/api/share', { token: s.token, renew: true }); expect(n.code).not.toBe(s.code); await until(() => v.closed === 4000 || v.closed === 4003); expect((await post(`/api/rooms/${s.code}/watch`, {})).status).toBe(404); expect((await post(`/api/rooms/${n.code}/watch`, {})).url).toBe(n.url)
+  const old = new C(link(s.url)); await until(() => old.closed === 4003); expect(old.msgs[0]!.reason).toMatch(/replaced/); expect((await fetch(`http://localhost:${srv!.port}/api/watch/${s.code}/state?token=${link(s.url)}`)).status).toBe(410); expect((await post('/api/share', { token: s.token })).status).toBe(403)
+  await srv!.stop(); await boot({ secret: 's' }); const back = await post('/api/share', { token: n.token }); expect([back.code, back.url]).toEqual([n.code, n.url])
+})
