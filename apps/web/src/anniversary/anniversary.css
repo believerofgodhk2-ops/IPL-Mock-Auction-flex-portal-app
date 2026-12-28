@@ -24,7 +24,7 @@ main{animation:fade .35s}
 .top::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(90deg,#8a5a12,#ecbd52 20%,#fff3c8 50%,#ecbd52 80%,#8a5a12)}
 .top>*{position:relative}
 .brand{flex:1 1 0;gap:14px;text-align:left;min-height:72px}
-.brand svg{flex:none;width:66px;height:66px;filter:drop-shadow(0 4px 8px #0008)}
+.brand svg{flex:none;width:88px;height:92px;filter:drop-shadow(0 4px 8px #0008)}
 .brand span{display:grid;line-height:1}
 .brand b{font:700 32px/1 var(--disp);color:#fff;letter-spacing:.01em}
 .brand i{font:700 21px/1.1 var(--disp);font-style:normal;color:var(--gold2)}
@@ -150,7 +150,6 @@ td,.rows li{border-color:#2b3b88}
 tbody tr:hover td{background:#ffffff0a}
 .st{border-radius:99px;padding:3px 12px;background:#2a3a90}
 .st.sold{background:#0f5a3a}.st.unsold{background:#6a1830}
-.setlist button{border-radius:8px}
 .dlg{border:0;border-radius:14px;background:linear-gradient(180deg,#1a2872,#0c1540);box-shadow:0 0 0 2px var(--gold),0 40px 90px #000}
 .dlg::backdrop{background:#03061ad9}
 .dlg-in{padding:22px 24px 26px}
@@ -164,7 +163,7 @@ tbody tr:hover td{background:#ffffff0a}
 .big li>span{font:700 20px/1.1 var(--disp)}
 .big li>b{font:700 21px/1 var(--disp);color:var(--gold2)}
 
-@media (max-width:1080px){.anniv svg{width:76px;height:70px}.brand svg{width:54px;height:54px}.brand b{font-size:26px}.brand i{font-size:17px}:root{--head:88px}}
+@media (max-width:1080px){.anniv svg{width:76px;height:70px}.brand svg{width:68px;height:72px}.brand b{font-size:26px}.brand i{font-size:17px}:root{--head:88px}}
 @media (max-width:900px){.top{justify-content:space-between}
 .status{position:absolute;left:50%;bottom:0;transform:translate(-50%,46%);z-index:2}
 .brand{flex:none}.bar2{padding-top:18px}}
@@ -172,7 +171,7 @@ tbody tr:hover td{background:#ffffff0a}
 main>.modes{gap:14px}.modes>article+article,.modes .mode-opts+article{border-top:0}}
 @media (max-width:640px){:root{--head:72px}body{font-size:16px}
 .top{padding:0 12px;gap:8px}
-.brand{gap:7px;min-height:56px}.brand svg{width:40px;height:40px}.brand b{font-size:21px}.brand i{font-size:14px}
+.brand{gap:7px;min-height:56px}.brand svg{width:50px;height:53px}.brand b{font-size:21px}.brand i{font-size:14px}
 .anniv{gap:6px}.anniv svg{width:52px;height:48px}.anniv small{display:none}
 .anniv b{font-size:15px;line-height:1.12;white-space:normal;max-width:8.2em}
 .live{padding:2px 10px 2px 22px;font-size:14px}.live::before{left:9px}
@@ -207,7 +206,7 @@ main>.modes{gap:14px}.modes>article+article,.modes .mode-opts+article{border-top
 .show .em{width:min(430px,74vw,48vh);height:auto}
 .show .a{font:900 clamp(31px,7vw,88px)/1 var(--grand);white-space:nowrap}
 .show .m{display:flex;align-items:center;gap:14px;font:700 clamp(25px,4.2vw,50px)/1 var(--disp);white-space:nowrap}
-.show .m svg{width:1.5em;height:1.5em}
+.show .m svg{width:2.4em;height:2.5em}
 .gav{position:absolute;z-index:4;width:min(300px,50vw);height:auto;top:50%;left:50%;margin:-32vh 0 0 -20px;opacity:0;transform-origin:92% 92%}
 .wave{position:absolute;z-index:1;width:40vmin;height:40vmin;border-radius:50%;border:10px solid #ffe6a6;opacity:0}
 .flash{position:absolute;inset:0;z-index:5;background:#fff8e0;opacity:0;pointer-events:none}
@@ -237,10 +236,10 @@ main>.modes{gap:14px}.modes>article+article,.modes .mode-opts+article{border-top
 @keyframes open{to{opacity:0;transform:scale(1.7)}}
 @media (prefers-reduced-motion:reduce){.gav,.wave,.flash{display:none}#intro.out{transform:none}}
 
-/* Player photo. It sits inside the same 128 by 152 box as the initials, which stay underneath as the fallback. */
+/* Player photo. It sits inside the same box as the initials (128 by 152, smaller on small cards), which stay underneath as the fallback. */
 .photo{position:relative;overflow:hidden;aspect-ratio:128/152;flex:none}
 .photo img{position:absolute;max-width:none;animation:photoin .25s}.photo img.whole{inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
 .photo.has::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px #ffffff59}
 @keyframes photoin{from{opacity:0}}
 .credit{margin-left:auto;min-width:0;max-width:46ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--mute)}
-@media(max-width:1080px){.credit{display:none}}@media(prefers-reduced-motion:reduce){.photo img{animation:none}}
+@media(prefers-reduced-motion:reduce){.photo img{animation:none}}

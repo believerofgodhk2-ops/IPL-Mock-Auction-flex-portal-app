@@ -34,6 +34,7 @@ import { PollWatch } from './lib/pollwatch.ts'
 import { RoomWatch } from './lib/roomwatch.ts'
 import { IN_CLAUDE } from './lib/share.ts'
 import { Results } from './screens/results.tsx'
+import { Commentary } from './ui/commentary.tsx'
 
 function useRoute() {
   // Inside Claude only a plain #name reaches the page, so a viewer link there ends in #watch-code.
@@ -53,7 +54,7 @@ function Live({ s, d, go }: { s: Session; d: OfficialData; go: (p: string, st?: 
   const purses = Object.fromEntries(Object.entries(v.teams).map(([k, t]) => [k, t.purse])) as Record<TeamId, number>
   return <SessionCtx.Provider value={value}>
     {snap.conn === 'reconnecting' && <div className="offline" role="alert">Connection lost. Reconnecting. {watch ? 'The auction may have moved on.' : 'You cannot bid until this clears.'}</div>}
-    {watch && v.core.phase !== 'ended' ? <Watch leave={() => void leave()} /> : v.core.phase === 'lobby' ? <Lobby preview={s.kind === 'local' ? () => setPeek(true) : undefined} /> : v.core.phase === 'ended' ? <Results load={() => s.records()} info={snap.info} teams={snap.teams} purses={purses} watch={watch} home={() => (watch ? void leave() : go('/'))} again={!watch && s.kind === 'local' ? seed => go('/play', { config: { ...v.config, seed, speed: 1 }, team: snap.me.team, name: pref.get('name') ?? '', custom: v.config.pool === 'custom' ? snap.players : null } satisfies LocalStart) : undefined} /> : <Stage leave={() => void leave()} preview={s.kind === 'local' ? () => setPeek(true) : undefined} />}
+    {watch && v.core.phase !== 'ended' ? <Watch leave={() => void leave()} /> : v.core.phase === 'lobby' ? <Lobby preview={s.kind === 'local' ? () => setPeek(true) : undefined} /> : v.core.phase === 'ended' ? <><Commentary quiet /><Results closing={v.core.closing} load={() => s.records()} info={snap.info} teams={snap.teams} purses={purses} watch={watch} home={() => (watch ? void leave() : go('/'))} again={!watch && s.kind === 'local' ? seed => go('/play', { config: { ...v.config, seed, speed: 1 }, team: snap.me.team, name: pref.get('name') ?? '', custom: v.config.pool === 'custom' ? snap.players : null } satisfies LocalStart) : undefined} /></> : <Stage leave={() => void leave()} preview={s.kind === 'local' ? () => setPeek(true) : undefined} />}
     {v.config.pool === 'official' && v.core.phase === 'lobby' && <div className="pad"><DataStatus d={d} /></div>}
   </SessionCtx.Provider>
 }
@@ -97,7 +98,7 @@ function Shell() {
   }, [])
   const [p, qs] = path.split('?'), query = useMemo(() => new URLSearchParams(qs), [qs]), room = p!.match(/^\/room\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase(), seen = p!.match(/^\/watch\/([A-Z0-9]{6})\/?$/)?.[1], shared = p!.match(/^\/live\/([a-z2-9]{8})$/)?.[1], live = p === '/play' || !!room || !!seen || !!shared
   return <><a className="skip" href="#main">Skip to content</a>
-    <header className="top"><svg className="hl l" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><svg className="hl r" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><button className="brand" onClick={() => !live && go('/')} title="Go home"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#mark" /></svg><span><b>IPL 2027</b><i>Mock Auction</i></span></button>
+    <header className="top"><svg className="hl l" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><svg className="hl r" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><button className="brand" onClick={() => !live && go('/')} title="Go home"><svg viewBox="0 0 232 244" aria-hidden="true"><use href="#mark" /></svg><span><b>IPL 2027</b><i>Mock Auction</i></span></button>
       <div className="anniv"><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg><span><b className="foil">IPL <em>20th</em> Anniversary</b><small>Twenty seasons, 2008 to 2027</small></span></div>
       <div className="status">{live && <span className="live">Live</span>}{!net && <span className="tag warn">Offline: single player only</span>}</div><Menu d={d} live={live} go={go} install={inst && (() => void inst.prompt())} /></header>
     {upd && <div className="offline update" role="status">A new version is ready. <Btn onClick={() => upd.postMessage('skip')}>Update now</Btn></div>}

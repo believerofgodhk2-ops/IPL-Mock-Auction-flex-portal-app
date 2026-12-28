@@ -33,6 +33,19 @@ Money is always an integer number of lakh.
 
 For each role the AI compares what a balanced 25-player squad needs with what the franchise has (`needs` in `ai.ts`), and recomputes it from the squad every time, so each purchase shifts priorities. Before each lot it sets a ceiling from estimated value, need, personality, how many alternatives remain, missed targets and a budget that holds money back for other open roles. During the lot it deliberates, hesitates, bids or steps back, and logs why.
 
+`table.ts` makes each franchise behave like a table of people. Nothing is scripted: the same state and seed replay exactly, and a new auction draws a new seed.
+
+| Behaviour | How it works |
+| --- | --- |
+| Temperament | `temper` in `franchises.json`: `patience` (thinking time), `snipe` (last-second bids), `bluff` (raising a rival's price) and `nerve` (going past its limit). `persona` holds spending taste. Both are design choices, not facts about the real teams |
+| Stance | `stance` compares money per open place with the room, and how much of the purse is gone: attack, balanced or careful. Careful teams value players lower, answer slower, rarely stretch and never bluff. Worked out again before every decision |
+| Spending cap | `spendCap` keeps the cheapest base price still to come for every other open place. Every AI bid respects it, bluffs, stretches and last-second bids included |
+| Retained squad | A retained first choice rated 8.5 or more makes a signing cover, so it is worth less. A role with nobody above 6.5 is worth more. The last overseas place is kept for a strong player |
+| Duels | The team just outbid answers first and the others wait for their moment, so most contests are between two teams and a third steps in when one stalls |
+| Huddles | On big names and big prices an outbid team may stop to talk (`huddle`), 6 to 16 seconds on the 30 second timer, scaled down on shorter ones and always over before "going once". It then pushes on, carries on or lets the player go (`verdict`). Screens show it as Thinking, and the auctioneer asks it "Coming back, Mumbai?" |
+
+`table.test.ts` checks these over full auctions. The view shares only which team is thinking, never a limit.
+
 Quality uses percentiles within the current pool, never fixed rupee amounts, which is how the same logic works for custom pools. Results of the real auction nudge estimated values and which franchises like which players. They do not decide outcomes.
 
 ## Backdrop
@@ -55,15 +68,20 @@ Quality uses percentiles within the current pool, never fixed rupee amounts, whi
 
 **The hammer call is always finished.** While a result is being called, `Caller.tick` keeps `resultLeft` above the time the call still needs plus 1.2 seconds, so the next player cannot come up early. Results stay at least 6.8 seconds. In single player the browser also waits if its own sound started late. With the voice off and nobody watching, 4x playback does not wait. A host who presses Next player moves on at once.
 
-- **Introductions.** Every lot opens with `INTRO` (4.8 seconds of auction time) during which the engine refuses bids from people and AI alike and the countdown does not move. Each player has one recorded sentence of 3 to 4.5 seconds: name, Indian or overseas, batting or bowling hand, main role. Hands come from the official list (`bats` and `bowls` in `players.csv`).
+- **Introductions.** Every player is announced in one recorded sentence of 3 to 4.5 seconds, `introOf`: "Incoming Mayank Agarwal, capped Indian right-handed batsman." Hands come from the official list (`bats` and `bowls` in `players.csv`). Every lot opens with `introTime` (4.8 seconds of auction time, more when there is something to say about the set). The engine refuses bids from people and AI alike until it ends, and the countdown does not move.
+- **Set markers.** `markOf` in `engine.ts` marks a lot as first or last of its set, or as the start of the final set. She picks one of five wordings for each (four for a one-player set) and then gives the standard introduction. When the host jumps to another set, or brings up a player from one, `jumped` is set and the final set is not announced again in that auction. First and last still are. **Next set** keeps the order, so it does not count as a jump. Players in the acceleration round have no markers.
+- **The end.** `closing.ts` chooses a goodbye once, when the auction ends, whether by itself or with **Finish auction**: one of five openings, then one of six scripts for the outcome. `full` means every squad is complete. `short` means a team has open places and at most 50 lakh for each (five thirds of the pool's median base price), or less than the cheapest player left. `open` is everything else. One or two short teams are consoled by name. The results page, saved history and every viewer show the same words, and the voice says them at any playback speed.
 - **Delivery.** The style follows measurements of two reference recordings of a live auctioneer: about one call a second when teams trade bids, long pauses when they do not, pitch swings of 11 to 14 semitones on prices, and pitch and level that climb towards the hammer. `STYLE` and `KINDS` in `scripts/commentary/record.py` hold the speed, pitch, swing and loudness for each kind of line. Only the style is copied. The voice is the speech model's own, not the reference speaker's.
 - **Calls.** Every bid is called at once with team and price, in changing order: "Mumbai at 8 crore 25", "8 crore 25, to Mumbai", "Thank you, Mumbai". Each price has three takes: measured, excited (big prices and long contests) and rapid (`Pace` measures the gaps between bids).
 - **First bids.** The first bid on a player uses one of the five `OPENERS`, picked at random ("Delhi takes the opening bid."). Every team has its own recording of each, and two players in a row never get the same one.
+- **The room.** She knows who is bidding and says so. `contest` reads the state of the fight, and `remark` picks what to add: a bidding war, "It's Mumbai, against Chennai!", praise for a persistent team, or many teams wanting the player. Teams that join late, return after a long think or bid during the closing calls are named as such, and a team that drops out after four or more bids gets a kind word.
+- **Thinking.** When a table stops to talk (`lot.thinking`) she says so straight after the call and turns to it while the room waits. A person who was just outbid and has not passed is addressed in the same way.
+- **Breathing.** In a long contest bids come too fast for anything but prices. Every fifth bid, and whenever a price in `MARKS` is passed, `breath` makes the engine hold the AI teams for 1.7 seconds so that a remark fits. `Caller.fits` drops a remark that the next AI bid would cut off.
 - **Variety.** `vary` picks wording at random and never repeats either of the last two choices in a group.
 - **Sync.** A new bid fades out the call it has overtaken. AI teams never reply faster than 1.6 seconds. A browser test measures the delay.
-- **Closing.** `cues` lists what to say as the countdown runs: asking for other bids, then "Going once", "Going twice" and a last call. Every bid restarts the countdown, so these only come when bidding has stopped. The sale is hammer, a pause, buyer, then price, both read from the recorded result.
+- **Closing.** `cues` lists what to say as the countdown runs: asking for other bids, then "Going once", "Going twice" and a last call. The two calls are always said. On the 30 and 15 second timers a short personal remark follows each, such as "Last look, Mumbai?". A test measures every pairing against the gap to the next call. Every bid restarts the countdown, so these only come when bidding has stopped. The sale is hammer, a pause, buyer, then price, both read from the recorded result.
 - **One voice.** The clip list is built into the page and each recording's length is checked, so files kept from an older version are fetched again. The device voice is used only to introduce an uploaded player with no recording. After recording new clips, rebuild the web app.
-- The recordings are in `apps/web/public/commentary`, one MP3 per set, `p1` to `p4` for prices and `common.mp3`, with `index.json` giving each clip's position. They were made with Kokoro, an open (Apache 2.0) speech model. Nothing is sent to an outside service while playing.
+- The recordings are in `apps/web/public/commentary`, one MP3 per set, `p1` to `p4` for prices, `talk.mp3` for remarks about teams and contests, `end.mp3` for the goodbyes, and `common.mp3`, with `index.json` giving each clip's position. They were made with Kokoro, an open (Apache 2.0) speech model. Nothing is sent to an outside service while playing.
 - Uploaded players in a custom pool have no recorded name. The device's own voice reads those lines if there is one. Otherwise the name is left out and shown in the caption.
 - Speech never holds up the bidding. A newer price replaces one still waiting, and a result cuts off bid talk. Lines are shorter at 4x, and at 15x commentary is text only.
 - It is on by default, can be switched off, and affects only that device. Browsers need one tap or key press before they allow sound.
@@ -85,9 +103,9 @@ The two model files are on the kokoro-onnx releases page on GitHub. Pronunciatio
 1. If the server has `PHOTO_URL`, that address is tried first. These pictures are shown as they are, cropped to the box.
 2. Otherwise the player's Wikipedia page is found. It must describe a cricketer, and the birth year must fit the player's age (or, with no age, the country must match), so a namesake is not shown. Only freely licensed pictures with a credit are used, and the credit appears at the top of the card.
 3. `face.ts` looks for one clear front-facing face, using the small pico detector (MIT) in `public/faces.bin`, and crops to head and shoulders. It finds faces and does not identify anyone. Side-on, distant and group pictures are turned down.
-4. Anything else, including being offline or a picture that fails to load, leaves the initials showing. They sit under the photo in the same 128 by 152 box, so the size never changes.
+4. Anything else, including being offline or a picture that fails to load, leaves the initials showing. They sit under the photo in the same box, so the size never changes.
 
-Below 1081px wide the card has no player box, so nothing is looked up. The single-file preview may not load pictures from other sites and always shows initials.
+The box sits beside the name at every screen size and in every mode. It is 128 by 152 on wide cards and scales down in the same shape on phones and tablets. The single-file preview may not load pictures from other sites and always shows initials.
 
 ## Multiplayer
 
@@ -128,7 +146,7 @@ One server process owns each room in memory. A single process handles many rooms
 
 ## Late bids
 
-In about 40% of sales, a bid lands after "going once". `mayLurk` in `engine.ts` lets the last AI challenger go quiet, still shown as in, and `strike` places its bid at a random moment before the hammer. A team may also be tempted by a player it had judged slightly too dear (`tempt`), or go 10% past its limit once. Purse, squad and pass rules apply as usual, and the bid restarts the countdown. `LATE` sets how often teams try; `late.test.ts` plays full auctions at every countdown length and fails if the result drifts from 33 to 48%. Any bid after "going once", a person's included, is marked `late`, which adds the badge and the auctioneer's surprised line.
+In about 40% of sales, a bid lands after "going once". `mayLurk` in `engine.ts` lets a team go quiet, still shown as in: usually the last AI challenger, sometimes a sniper that has not bid yet, and `strike` places its bid at a random moment before the hammer. A team may also be tempted by a player it had judged slightly too dear (`tempt`), or go 10 to 28% past its limit once, depending on its nerve and never past its spending cap. Purse, squad and pass rules apply as usual, and the bid restarts the countdown. `LATE` sets how often teams try; `late.test.ts` plays full auctions at every countdown length and fails if the result drifts from 33 to 48%. Any bid after "going once", a person's included, is marked `late`, which only gives the auctioneer her surprised line ("Wait, wait! A late bid!"), in the voice and the subtitles. The owner asked that nothing else on screen calls a bid late, so there is no badge and the bid's logged reason does not mention it.
 
 ## Sizing
 
@@ -160,3 +178,7 @@ The highest bid, amount and team name are pure white for every team, during bidd
 ## Sold and unsold
 
 `ui/finale.tsx` draws the stage around a result (fireworks and streamers, or dust, ash and embers) on one canvas behind the words. `finale.css`, loaded last, has the lights and the movement. `HIT` and `FALL` are the moments the hammer and the word land, and `sound.ts` uses the same ones. Neither file changes the logo, fonts, names or banner. People who ask for reduced motion get the still picture.
+
+## Emblem and app icons
+
+`scripts/logo.mjs` draws the auction emblem (crowned shield, laurels, gavel, ball and 2027 ribbon) and writes it into `index.html` as the `mark` symbol. `scripts/icons.mjs` turns the same drawing into every app icon and splash screen for the web, desktop, Android and iOS. After a change to the drawing, run `node scripts/logo.mjs && node scripts/icons.mjs`. It is an original design and uses no official logo.

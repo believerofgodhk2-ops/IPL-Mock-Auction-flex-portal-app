@@ -8,6 +8,9 @@ export function Btn({ kind = 'plain', busy, className = '', ...p }: ButtonHTMLAt
 export { Crest, EMBLEMS } from './crest.tsx'
 export const roleLabel = (p: PlayerInfo) => ({ BATTER: 'Batter', WICKETKEEPER: 'Wicketkeeper', 'ALL-ROUNDER': 'All-rounder', BOWLER: p.roles[0] === 'S' ? 'Spin bowler' : 'Pace bowler' })[p.role]
 export const roleClass = (p: PlayerInfo) => ({ BATTER: 'r-bat', WICKETKEEPER: 'r-wk', 'ALL-ROUNDER': 'r-ar', BOWLER: p.roles[0] === 'S' ? 'r-spin' : 'r-pace' })[p.role]
+const SET_KINDS: Record<string, string> = { BA: 'Batters', AL: 'All-rounders', WK: 'Wicketkeepers', FA: 'Fast bowlers', SP: 'Spin bowlers' }
+/** The official set codes in words: UBA2 is "Uncapped batters 2". Codes from an uploaded file that do not follow them get none. */
+export const setTitle = (code: string) => { const m = /^(U?)(BA|AL|WK|FA|SP)(\d+)$/.exec(code); return m ? `${m[1] ? 'Uncapped ' + SET_KINDS[m[2]!]!.toLowerCase() : 'Capped ' + SET_KINDS[m[2]!]!.toLowerCase()} ${m[3]}` : '' }
 export const rolesText = (r: RoleCode[]) => r.map(x => ROLE_NAMES[x].toLowerCase()).join(', ')
 export const secondary = (p: PlayerInfo) => ([...p.roles].slice(p.role === 'BATTER' ? 0 : 1) as RoleCode[]).map(r => ROLE_NAMES[r]).join(', ')
 

@@ -1,4 +1,5 @@
 import type { Auction } from './engine.ts'
+import type { TeamId } from './types.ts'
 import type { View } from './view.ts'
 import { closing, commentate, cues, Pace, plan, type Cast, type Clips, type Heat, type Line, type LineKind, type Part } from './commentary.ts'
 
@@ -39,7 +40,7 @@ export class Caller {
     const s = this.a.s, l = s.lot
     if (s.paused !== this.held) { this.held = s.paused; if (s.paused && this.cur?.kind !== 'result') { this.queue = []; this.cur = null; this.more = null } }
     if (this.cur && now >= this.ends) this.cur = null
-    if (this.more && now >= this.more.at) { const { line } = this.more; this.more = null; if (!this.cur && !this.queue.length) this.queue.push(line) }
+    if (this.more && now >= this.more.at) { const { line } = this.more; this.more = null; if (!this.cur && !this.queue.length && this.fits(line)) this.queue.push(line) }
     if (l && s.phase === 'open' && !s.paused && !l.intro && s.config.speed <= 4 && this.prev) {
       const was = this.lot === l.no ? this.left : 0, rem = l.remaining; this.lot = l.no; this.left = rem
       const due = rem > 0 && rem < was ? cues(l.total, s.config.speed).findLast(([ms]) => was > ms && rem <= ms) : undefined
@@ -51,6 +52,12 @@ export class Caller {
       const need = this.cur?.kind === 'result' ? this.ends - now + (s.config.speed > 1 ? 300 : REST) : this.queue.some(q => q.kind === 'result') ? 600 : 0
       s.resultLeft = Math.max(s.resultLeft, need * s.config.speed)
     }
+  }
+  /** A remark that the next AI bid would cut off after a word or two is left out, so she never sounds as if she keeps being interrupted. */
+  private fits(l: Line) {
+    const s = this.a.s; if (!s.lot || s.phase !== 'open') return false
+    const next = Math.min(...Object.entries(s.plans).filter(([t, p]) => p && !p.out && !p.lurk && t !== s.lot!.leader && s.teams[t as TeamId].controller === 'ai').map(([, p]) => p!.nextAt))
+    return next - s.clock > plan(l.parts, l, 1, this.clips).ms * 0.85
   }
   /** After a reload: says again whatever the reload cut short. */
   resume(savedAt: number, now: number) { const x = this.said.at(-1); if (x && x.speed <= 4 && x.at + x.ms > savedAt) this.speak({ kind: x.kind, heat: x.heat, text: x.text, parts: x.parts, brief: x.parts }, now, true) }
@@ -70,10 +77,10 @@ export class Caller {
   }
   private pump(now: number, cut = false) { if (!this.cur && this.queue.length) this.speak(this.queue.shift()!, now, cut) }
   private speak(l: Line, now: number, cut: boolean) {
-    const speed = this.a.s.config.speed, parts = speed > 1 ? l.brief : l.parts, ms = speed > 4 ? 0 : plan(parts, l, speed, this.clips).ms
+    const speed = l.always ? 1 : this.a.s.config.speed, parts = speed > 1 ? l.brief : l.parts, ms = speed > 4 ? 0 : plan(parts, l, speed, this.clips).ms
     const say: Say = { n: ++this.n, kind: l.kind, heat: l.heat, speed, text: parts.map(p => p.text).join(' '), parts, at: this.wall(), ms, ...(cut && { cut }) }
     this.said = this.a.s.say = [...this.said, say].slice(-KEEP); this.cur = ms ? say : null; this.ends = now + ms
     // Said only if the price has not moved by then.
-    if (l.then && speed === 1) this.more = { at: this.ends + [900 + Math.random() * 900, 450 + Math.random() * 300, 80][l.heat]!, line: { ...l, parts: l.then, brief: l.then, then: undefined } }
+    if (l.then && speed === 1) this.more = { at: this.ends + (l.soon ? 120 : [900 + Math.random() * 900, 450 + Math.random() * 300, 80][l.heat]!), line: { ...l, parts: l.then, brief: l.then, then: undefined } }
   }
 }

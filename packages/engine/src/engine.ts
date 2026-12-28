@@ -1,19 +1,22 @@
-import { briefing, decide, makeScout, needs, openPlans, targets, think, topGaps, type Scout } from './ai.ts'
-import { cannotAfford, closingAt, hash01, money, nextRandom, requiredBid } from './rules.ts'
-import { ROLE_NAMES, TEAM_IDS, type Actor, type AiPlan, type AuctionState, type Config, type Controller, type Franchise, type Intent, type LogKind, type Outcome, type PlayerInfo, type Result, type RoleCode, type TeamId } from './types.ts'
+import { briefing, decide, makeScout, needs, openPlans, targets, topGaps, type Scout } from './ai.ts'
+import { cannotAfford, closingAt, hash01, money, nextRandom, requiredBid, breath } from './rules.ts'
+import { huddle, huddleText, spendCap, stance, temper, think, type Stance } from './table.ts'
+import { closingOf } from './closing.ts'
+import { ROLE_NAMES, TEAM_IDS, type Mark, type Actor, type AuctionState, type Config, type Controller, type Franchise, type Intent, type LogKind, type Outcome, type PlayerInfo, type Result, type RoleCode, type TeamId } from './types.ts'
 
 /** The shortest a result stays up. The auctioneer holds it longer when the call takes longer (caller.ts). */
 const RESULT_PAUSE = 6800
 /** The auctioneer introduces each player before bidding opens. Recordings are made to fit inside this. */
 export const INTRO = 4800
+/** Extra time before the introduction for each thing the auctioneer says about the set. Every recording fits (a test measures them). */
+export const LEAD = { final: 3400, set: 2700 }
+export const introTime = (m?: Mark) => INTRO + (m?.final ? LEAD.final : 0) + (m?.first || m?.last ? LEAD.set : 0)
 /**
  * Share of lots in which one AI team may hold back for the closing calls. Some of those never get the chance (nobody else
  * wants the player, or the price runs away), so this is set higher
  * to give a late bid in about 40% of sales. Short countdowns see more by chance. A test checks the result.
  */
-const LATE = (total: number) => (total >= 25_000 ? 0.77 : total >= 14_000 ? 0.7 : 0.62)
-/** How far past its limit a team goes to snatch a player at the last moment. */
-const ceiling = (p: AiPlan) => Math.max(p.max * 1.1, p.tempt ?? 0)
+const LATE = (total: number) => (total >= 25_000 ? 0.98 : total >= 14_000 ? 0.98 : total >= 9000 ? 0.98 : 0.47)
 const no = (error: string): Outcome => ({ ok: false, error })
 const ask = (error: string): Outcome => ({ ok: false, error, confirm: true })
 const OK: Outcome = { ok: true }
@@ -113,39 +116,57 @@ export class Auction {
     }
     if (!due) return
     const plan = s.plans[due]!, price = this.nextPrice()
-    if (this.mayLurk(due, price)) { const [once, , last] = closingAt(l.total); plan.lurk = Math.round(last * 0.4 + nextRandom(s) ** 1.4 * (once - 600 - last * 0.4)); return }
+    if (this.mayLurk(due, price)) { delete plan.huddle; const [once, , last] = closingAt(l.total); plan.lurk = Math.round(last * 0.4 + nextRandom(s) ** 1.4 * (once - 600 - last * 0.4)); return }
     // Tempted, but nobody has bid yet: it says nothing for now.
     if (!l.leader && plan.tempt && this.lateLot() && l.remaining > closingAt(l.total)[0]) { plan.nextAt = s.clock + 1500; return }
     const move = decide(s, this.scout, due, price)
     if (move.kind === 'bid') { plan.bids++; this.placeBid(due, price, 'ai', move.reason) }
     else if (move.kind === 'withdraw') this.recordPass(due, move.text)
     else { // hesitates, but never past the hammer
-      plan.nextAt = Math.min(think(s, plan, price) + 2500, s.clock + Math.max(300, l.remaining - 1200))
+      plan.nextAt = Math.min(think(s, this.scout, due, plan, price, true) + 2500, s.clock + Math.max(300, l.remaining - 1200))
       this.log('ai', `${due} hesitates at ${money(price)}`, due)
     }
   }
 
-  /** The last AI challenger may go quiet, as real tables do, and wait for the hammer to rise. It stays in, so nothing gives it away. */
+  /** How far past its limit a team goes to snatch a player at the last moment. Never into money its other places need. */
+  private ceiling(team: TeamId) { const p = this.s.plans[team]!; return Math.min(spendCap(this.s, this.scout, team), p.bluff ? p.max : Math.max(p.max * (stance(this.s, this.scout, team) === 'careful' ? 1.1 : 1.14 + 0.2 * temper(this.scout.teams[team]).nerve), p.tempt ?? 0)) }
+  /**
+   * A team may go quiet, as real tables do, and wait for the hammer to rise. It is usually the last AI challenger. A born sniper that has
+   * not bid yet also sits out a contest between others. It stays in, so nothing gives it away.
+   */
   private mayLurk(team: TeamId, price: number) {
     const s = this.s, l = s.lot!, plan = s.plans[team]!
-    if (!l.leader || price > ceiling(plan) || cannotAfford(s, team, this.info(l.pid), price)) return false
+    if (!l.leader || plan.bluff || price > this.ceiling(team) || cannotAfford(s, team, this.info(l.pid), price)) return false
     if (l.bids.some(b => b.late) || TEAM_IDS.some(t => s.plans[t]?.lurk) || !this.lateLot()) return false
-    return !TEAM_IDS.some(t => t !== team && t !== l.leader && s.plans[t] && !s.plans[t]!.out)
+    const others = TEAM_IDS.filter(t => t !== team && t !== l.leader && s.plans[t] && !s.plans[t]!.out).length
+    return !others || (!plan.bids && others <= 3 && price < plan.max * 0.5 && hash01(`snipe|${s.config.seed}|${l.no}|${team}`) < temper(this.scout.teams[team]).snipe * 1.3)
   }
+  /** The table that has stopped to talk while everyone waits for its answer, for the screen and the auctioneer. */
+  thinking(): TeamId | null { const s = this.s; return s.phase === 'open' && s.lot && !s.lot.intro ? TEAM_IDS.find(t => s.plans[t]?.huddle && !s.plans[t]!.out && t !== s.lot!.leader) ?? null : null }
   private lateLot() { const { config, lot } = this.s; return hash01(`late|${config.seed}|${lot!.no}|${lot!.pid}`) < LATE(lot!.total) }
   private strike(team: TeamId) {
     const s = this.s, l = s.lot!, plan = s.plans[team]!, price = this.nextPrice(); delete plan.lurk
-    if (price > ceiling(plan) || cannotAfford(s, team, this.info(l.pid), price)) return this.recordPass(team, `steps back at ${money(price)}`)
-    plan.max = Math.max(plan.max, price); plan.bids++; this.placeBid(team, price, 'ai', 'Held back for the final call')
+    if (price > this.ceiling(team) || cannotAfford(s, team, this.info(l.pid), price)) return this.recordPass(team, `steps back at ${money(price)}`)
+    plan.max = Math.max(plan.max, price); plan.bids++; this.placeBid(team, price, 'ai', 'Likes the player at this price')
   }
 
   // ---- bidding ----
   private placeBid(team: TeamId, price: number, by: 'human' | 'ai', reason?: string) {
-    const s = this.s, l = s.lot!, late = !!l.leader && l.remaining <= closingAt(l.total)[0]
+    const s = this.s, l = s.lot!, was = l.leader, late = !!l.leader && l.remaining <= closingAt(l.total)[0]
     l.price = price; l.leader = team; l.remaining = l.total = s.config.seconds * 1000
     l.bids.push({ team, price, seq: ++s.seq, at: s.clock, wall: this.wall(), by, ...(late && { late }), ...(reason && { reason }) })
     this.log('bid', reason ? `${team} bids ${money(price)}. ${reason}` : `${team} bids ${money(price)}`, team, l.no)
-    for (const id of TEAM_IDS) { const p = s.plans[id]; if (p && !p.out && id !== team) p.nextAt = think(s, p, price) }
+    const next = this.nextPrice(); let wait = 0
+    for (const id of TEAM_IDS) {
+      const p = s.plans[id]; if (!p) continue
+      delete p.huddle; if (p.out || id === team) continue
+      p.nextAt = think(s, this.scout, id, p, next, id === was)
+      const talk = id === was && !p.lurk && next <= p.max ? huddle(s, this.scout, id, p, next) : 0
+      if (talk) { wait = talk * 0.55; p.huddle = true; p.talks = (p.talks ?? 0) + 1; p.nextAt = s.clock + talk; this.log('ai', huddleText(s, this.scout, id, next, topGaps(this.needs(id))), id) }
+    }
+    if (!wait && breath(l.no, l.bids.length, l.bids.at(-2)?.price ?? 0, price)) for (const id of TEAM_IDS) { const p = s.plans[id]; if (p && !p.out && id !== team) p.nextAt += 1700 * Math.min(1, l.total / 15_000) }
+    // The room watches a table that has stopped to talk. Others can still jump in, only not at once.
+    if (wait) for (const id of TEAM_IDS) { const p = s.plans[id]; if (p && !p.out && !p.huddle && id !== team) p.nextAt += wait }
   }
   private bid(a: Actor, lotNo: number, price: number): Outcome {
     const s = this.s, l = s.lot
@@ -175,19 +196,20 @@ export class Auction {
   }
   /** Final for this player: nothing removes a team from `passed` while the lot is live, except a host reset. */
   private recordPass(team: TeamId, why?: string) {
-    const l = this.s.lot!
+    const l = this.s.lot!, plan = this.s.plans[team]
+    if (plan) plan.out = true
     l.passed.push(team)
     this.log('pass', `${team} passes on ${this.info(l.pid).name}${why ? `: ${why}` : ' and is out of the bidding'}`, team, l.no)
   }
 
   // ---- lots ----
-  private openLot(pid: string, round: 'main' | 'accel', fresh = false) {
+  private openLot(pid: string, round: 'main' | 'accel', fresh = false, mark?: Mark) {
     const s = this.s, p = this.info(pid), total = s.config.seconds * 1000
     s.phase = 'open'; s.nav++; s.last = null; s.resultLeft = 0
     const ps = s.players[pid]!, kept = !fresh && ps.passed?.round === round ? ps.passed.teams : []
     ps.status = 'live'; delete ps.passed
-    s.lot = { no: ++s.lotNo, pid, round, set: p.set, price: p.base, leader: null, bids: [], remaining: total, total, passed: [...kept], intro: INTRO }
-    s.plans = openPlans(s, this.scout, p); for (const id of TEAM_IDS) { const x = s.plans[id]; if (x) x.nextAt += INTRO }
+    s.lot = { no: ++s.lotNo, pid, round, set: p.set, price: p.base, leader: null, bids: [], remaining: total, total, passed: [...kept], intro: introTime(mark), ...(mark && { mark }) }
+    s.plans = openPlans(s, this.scout, p); for (const id of TEAM_IDS) { const x = s.plans[id]; if (x) x.nextAt += s.lot.intro! }
     this.log('info', `Lot ${s.lotNo}: ${p.name}, base ${money(p.base)}`)
   }
   private resolve(outcome: 'SOLD' | 'UNSOLD', team: TeamId | null, price: number, manual: Actor | null) {
@@ -198,12 +220,12 @@ export class Auction {
     if (l.round === 'accel') ps.accelUsed = true
     const wanted = outcome === 'SOLD' ? TEAM_IDS.filter(t => t !== team && s.teams[t].controller === 'ai' && targets(s, this.scout, t, 3).concat(s.plans[t]!.bids ? l.pid : []).includes(l.pid)) : []
     if (outcome === 'SOLD' && team) {
-      const t = s.teams[team], before = topGaps(this.needs(team))
+      const t = s.teams[team], before = topGaps(this.needs(team)), mood = stance(s, this.scout, team)
       t.purse -= price; t.slots--; if (p.overseas) t.overseas--
       t.signings.push({ pid: l.pid, price, lot: l.no })
       ps.status = 'sold'; ps.team = team; ps.price = price
       this.log('sold', `SOLD: ${p.name} to ${team} for ${money(price)}${manual ? ' (host decision)' : ''}`, team)
-      if (t.controller === 'ai') this.adjust(team, p, before)
+      if (t.controller === 'ai') this.adjust(team, p, before, mood)
       for (const w of wanted) this.switchTarget(w, p)
     } else {
       ps.status = 'unsold'
@@ -215,12 +237,13 @@ export class Auction {
     this.onResult?.(r)
   }
   /** After a purchase: say how the franchise's priorities moved. */
-  private adjust(team: TeamId, p: PlayerInfo, before: RoleCode[]) {
+  private adjust(team: TeamId, p: PlayerInfo, before: RoleCode[], mood: Stance) {
     const role = p.roles[0] as RoleCode, now = topGaps(this.needs(team))
     const miss = this.s.missed[team]; if (miss) delete miss[role]
     const next = now.filter(r => r !== role).slice(0, 2).map(r => ROLE_NAMES[r].toLowerCase())
     if (before.includes(role) && !now.includes(role)) this.log('ai', `${team}: ${ROLE_NAMES[role].toLowerCase()} covered.${next.length ? ` Focus moves to ${next.join(' and ')}` : ''}`, team)
     else if (next.length && now[0] !== before[0]) this.log('ai', `${team}: priority is now ${ROLE_NAMES[now[0]!].toLowerCase()}`, team)
+    const t = this.s.teams[team]; if (t.slots > 0 && mood !== 'careful' && stance(this.s, this.scout, team) === 'careful') this.log('ai', `${team} turn careful: ${money(t.purse)} left for ${t.slots} ${t.slots === 1 ? 'place' : 'places'}`, team)
   }
   private switchTarget(team: TeamId, p: PlayerInfo) {
     const role = p.roles[0] as RoleCode
@@ -244,10 +267,17 @@ export class Auction {
     if (s.accel.stage === 'live') return this.openNextAccel()
     for (let i = s.setIdx; i < s.sets.length; i++) {
       const pid = s.order[s.sets[i]!]!.find(id => s.players[id]!.status === 'pending')
-      if (pid) { if (i !== s.setIdx) { s.setIdx = i; this.log('info', `Set ${s.sets[i]} begins`) } return this.openLot(pid, 'main') }
+      if (pid) { if (i !== s.setIdx) { s.setIdx = i; this.log('info', `Set ${s.sets[i]} begins`) } return this.openLot(pid, 'main', false, this.markOf(pid, true)) }
     }
     this.enterPrep()
     this.log('info', 'All sets complete. Nominate players for the acceleration round.')
+  }
+  /** First or last of the set, and whether the last set starts here. Once the host has jumped to a set by hand, the last set is not announced. */
+  private markOf(pid: string, inOrder: boolean): Mark | undefined {
+    const s = this.s, set = this.info(pid).set, before = s.markSet, first = inOrder && before !== set, waits = (c: string) => s.order[c]!.some(id => id !== pid && s.players[id]!.status === 'pending')
+    s.markSet = set
+    const m: Mark = { ...(first && { first }), ...(!waits(set) && { last: true }), ...(first && before && !s.jumped && !s.sets.slice(s.setIdx + 1).some(waits) && { final: true }) }
+    return Object.keys(m).length ? m : undefined
   }
   private openNextAccel(): void {
     const a = this.s.accel
@@ -261,7 +291,8 @@ export class Auction {
   }
   private finish(why: string) {
     const s = this.s
-    this.shelve(); s.phase = 'ended'; s.nav++; s.endedWall = this.wall()
+    this.shelve(); s.phase = 'ended'; s.paused = false; s.nav++; s.endedWall = this.wall()
+    s.closing = closingOf(s, Object.keys(s.players).filter(id => s.players[id]!.status !== 'sold').map(id => this.info(id).base), this.scout.median)
     if (s.accel.stage === 'live') s.accel.stage = 'done'
     this.log('info', `Auction complete. ${why}.`); this.audit('Auction', 'Ended', why)
   }
@@ -341,8 +372,8 @@ export class Auction {
       case 'reset': return this.reset(a, i.scope, !!i.confirm)
       case 'quit':
         if (s.phase === 'lobby') return no('The auction has not started.')
-        if (!i.confirm) return ask('End the auction now? Completed results are kept, but no more players will be sold.')
-        this.host(a, 'Auction ended by host'); s.quit = true; this.finish('Ended by the host'); return OK
+        if (!i.confirm) return ask('Finish the auction now? Completed results are kept, but no more players will be sold.')
+        this.host(a, 'Auction finished by host'); s.quit = true; this.finish('Ended by the host'); return OK
       case 'nextPlayer': {
         if (!live) return no('There is no current player.')
         if (s.phase === 'open') {
@@ -371,7 +402,7 @@ export class Auction {
         const waiting = s.order[i.set]!.filter(id => ['pending', 'skipped'].includes(s.players[id]!.status))
         if (!waiting.length && !(s.phase === 'open' && s.lot!.set === i.set)) return no(`No players are left to auction in ${i.set}.`)
         if (s.phase === 'open' && !i.confirm) return ask(`Move to ${i.set}? The open lot is dropped and its player stays available.`)
-        this.shelve(); s.setIdx = idx; s.paused = false
+        this.shelve(); if (idx !== s.setIdx) { s.jumped = true; delete s.markSet } s.setIdx = idx; s.paused = false
         for (const id of s.order[i.set]!) if (s.players[id]!.status === 'skipped') s.players[id]!.status = 'pending'
         if (s.accel.stage === 'final') s.accel.stage = 'draft'
         this.host(a, 'Set selected', i.set); this.openNext(); return OK
@@ -386,8 +417,8 @@ export class Auction {
         if (s.phase === 'open' && !i.confirm) return ask(`Bring up ${this.info(i.pid).name}? The open lot is dropped and its player stays available.`)
         if (accel && s.phase === 'open') s.accel.retry.push(s.lot!.pid)
         this.shelve(accel ? 'skipped' : 'pending'); s.paused = false
-        if (!accel) s.setIdx = s.sets.indexOf(this.info(i.pid).set)
-        this.host(a, 'Player selected', this.info(i.pid).name); this.openLot(i.pid, accel ? 'accel' : 'main'); return OK
+        if (!accel) { const idx = s.sets.indexOf(this.info(i.pid).set); if (idx !== s.setIdx) s.jumped = true; s.setIdx = idx }
+        this.host(a, 'Player selected', this.info(i.pid).name); this.openLot(i.pid, accel ? 'accel' : 'main', false, accel ? undefined : this.markOf(i.pid, false)); return OK
       }
       case 'prep':
         if (!live) return no(s.phase === 'prep' ? 'Preparation is already open.' : 'Start the auction first.')
@@ -478,6 +509,6 @@ export class Auction {
       ps.team = null; ps.price = 0; ps.accelUsed = false
       this.onResult?.(r)
     }
-    this.host(a, 'Lot reset', p.name); s.paused = false; this.openLot(l.pid, l.round, true); return OK
+    this.host(a, 'Lot reset', p.name); s.paused = false; this.openLot(l.pid, l.round, true, l.mark); return OK
   }
 }

@@ -1,5 +1,6 @@
 import { cannotAfford, hash01, money, nextRandom } from './rules.ts'
-import { ROLE_CODES, ROLE_NAMES, type AiPlan, type AuctionState, type Franchise, type PlayerInfo, type RoleCode, type TeamId } from './types.ts'
+import { firstLook, incumbent, spendCap, stance, temper, verdict } from './table.ts'
+import { ROLE_CODES, ROLE_NAMES, type AuctionState, type Franchise, type PlayerInfo, type RoleCode, type TeamId } from './types.ts'
 
 export interface Scout { info: Record<string, PlayerInfo>; teams: Record<TeamId, Franchise>; pct: Record<string, number>; median: number }
 export type Needs = Record<RoleCode, number>
@@ -67,7 +68,7 @@ export function briefing(s: AuctionState, sc: Scout, team: TeamId): Briefing {
 }
 
 /** Decide, before bidding, the most this franchise will pay for the current player and why. */
-export function planFor(s: AuctionState, sc: Scout, team: TeamId, p: PlayerInfo): { max: number; reason: string; tempt?: number } {
+export function planFor(s: AuctionState, sc: Scout, team: TeamId, p: PlayerInfo): { max: number; reason: string; tempt?: number; bluff?: boolean } {
   const t = s.teams[team], f = sc.teams[team], n = needs(s, sc, team), need = fit(p, n), primary = p.roles[0] as RoleCode
   if (cannotAfford(s, team, p, p.base)) return { max: 0, reason: 'No purse, slot or overseas place' }
   const q = sc.pct[p.id]!, noise = hash01(`${s.config.seed}|${team}|${p.id}`), role = ROLE_NAMES[primary].toLowerCase()
@@ -80,7 +81,13 @@ export function planFor(s: AuctionState, sc: Scout, team: TeamId, p: PlayerInfo)
   const bigAhead = affordable.filter(id => s.players[id]!.status === 'pending' && sc.pct[id]! > 0.94 && fit(sc.info[id]!, n) > 0.3).length
   const perSlot = t.purse / t.slots
   if (q < 0.94 && s.accel.stage !== 'live' && t.slots <= Math.min(bigAhead, Math.floor(t.purse / (sc.median * 30)))) return { max: 0, reason: 'Holding places for bigger targets' }
+  // A last place is kept for somebody worth having while plenty of players are still to come.
+  if (t.slots === 1 && q < 0.85 && s.accel.stage !== 'live' && pool.filter(id => s.players[id]!.status === 'pending').length > 40) return { max: 0, reason: 'Keeping its last place open' }
+  const cap = spendCap(s, sc, team), mood = stance(s, sc, team), mind = temper(f)
+  if (p.base > cap) return { max: 0, reason: 'Must keep money for its other places' }
   if (need < 0.15) {
+    // A rich table sometimes bids on a star it does not need, only to make a rival pay. It stops well short, but it can get stuck with him.
+    if (q > 0.94 && mood === 'attack' && t.slots > 2 && hash01(`bluff|${s.config.seed}|${team}|${p.id}`) < mind.bluff) return { max: Math.floor(Math.min(cap, p.est * (0.35 + 0.25 * noise), t.purse * 0.25)), reason: 'Likes the player at this price', bluff: true }
     const depth = pressure > 0.35 && noise < 0.3 + pressure * 0.4 && p.base <= sc.median * 2
     return depth ? { max: p.base, reason: `Depth signing at base price` } : { max: 0, reason: `${ROLE_NAMES[primary]} already covered` }
   }
@@ -89,6 +96,11 @@ export function planFor(s: AuctionState, sc: Scout, team: TeamId, p: PlayerInfo)
 
   let v = p.est * (0.62 + 0.42 * need) * (0.78 + 0.4 * noise) * f.persona.aggression
   if (q > 0.93) v *= f.persona.star
+  // Philosophy meets the retained squad: an established first choice makes this a signing for cover, a hole in the core makes it urgent.
+  const star = incumbent(f, primary), cover = !!star && star.rating >= 8.5 && q > 0.8, hole = !star || star.rating < 6.5
+  v *= cover ? 0.9 : hole ? 1.08 : 1
+  if (p.overseas && t.overseas === 1 && t.slots > 1 && q < 0.9) v *= 0.85 // the last overseas place is worth waiting with
+  v *= mood === 'attack' ? 1.05 : mood === 'careful' ? 0.88 : 1
   if ((p.age ?? 27) <= 23) v *= f.persona.youth
   if (p.goa === team) v *= 1.16
   if (missed) v *= 1.12
@@ -101,8 +113,8 @@ export function planFor(s: AuctionState, sc: Scout, team: TeamId, p: PlayerInfo)
   const reserve = (t.slots - 1) * sc.median + others.reduce((a, r) => a + t.purse * 0.07 * n[r], 0)
   const share = n[primary] / Math.max(0.01, ROLE_CODES.reduce((a, r) => a + n[r], 0))
   const alloc = Math.max(t.purse * Math.min(0.85, share * 2.6), p.base)
-  let max = Math.min(v, t.purse - reserve, alloc)
-  const tempt = Math.floor(max * 1.4)
+  let max = Math.min(v, t.purse - reserve, alloc, cap)
+  const tempt = Math.floor(Math.min(cap, max * 1.4))
   if (max < p.base && p.base <= t.purse) {
     const keen = need * 0.35 + q * 0.12 + pressure * 0.55
     max = noise < keen && (p.base <= sc.median * 1.5 || need > 0.4) ? p.base : 0
@@ -110,6 +122,8 @@ export function planFor(s: AuctionState, sc: Scout, team: TeamId, p: PlayerInfo)
   const reason = max < p.base ? 'Base price is above its valuation' : max <= p.base * 1.05 ? 'Depth signing at base price'
     : missed ? `Replacement after missing ${missed}`
     : alts <= 2 ? `Scarce ${role} fit, few alternatives left`
+    : cover ? `Cover for ${star!.name}`
+    : hole && need > 0.4 ? `No first-choice ${role} in the retained squad`
     : need > 0.4 ? `Needs ${role}` : 'Squad-balancing purchase'
   return { max: Math.floor(max), reason, ...(max < p.base && tempt > p.base && { tempt }) }
 }
@@ -118,19 +132,15 @@ export function openPlans(s: AuctionState, sc: Scout, p: PlayerInfo): AuctionSta
   const plans: AuctionState['plans'] = {}
   for (const id of Object.keys(s.teams) as TeamId[]) {
     if (s.teams[id].controller !== 'ai') continue
-    const { max, reason, tempt } = planFor(s, sc, id, p)
-    plans[id] = { max, reason, ...(tempt && { tempt }), nextAt: s.clock + (1200 + nextRandom(s) * 7000) * Math.min(1, s.config.seconds / 30), out: s.lot!.passed.includes(id) || !!cannotAfford(s, id, p, p.base), held: 0, bids: 0 }
+    const { max, reason, tempt, bluff } = planFor(s, sc, id, p)
+    plans[id] = { max, reason, ...(tempt && { tempt }), ...(bluff && { bluff }), nextAt: firstLook(s, sc, id, p, max), out: s.lot!.passed.includes(id) || !!cannotAfford(s, id, p, p.base), held: 0, bids: 0 }
   }
   return plans
 }
 
-/** Deliberation time before a franchise next considers the price. Scales down for short countdowns. */
-export function think(s: AuctionState, plan: AiPlan, price: number): number {
-  const k = Math.min(1, s.lot!.total / 30000), near = price / Math.max(1, plan.max)
-  // Never quicker than the auctioneer can say "Mumbai at 8 crore 25".
-  return s.clock + Math.min(1600, s.lot!.total * 0.2) + (nextRandom(s) * (near > 0.8 ? 6500 : 1900)) * k
-}
-
+/** Why a team that was bidding stops, in words that never give its limit away. */
+const OUTS = [', too rich for its plan', ', saving money for others on its list', ', happy to let him go', '']
+const pickOut = (s: AuctionState, team: TeamId, lot: number) => OUTS[Math.floor(hash01(`out|${s.config.seed}|${team}|${lot}`) * OUTS.length)]!
 export type AiMove = { kind: 'bid'; reason: string } | { kind: 'withdraw'; text: string } | { kind: 'wait' }
 export function decide(s: AuctionState, sc: Scout, team: TeamId, price: number): AiMove {
   const plan = s.plans[team]!, lot = s.lot!, p = sc.info[lot.pid]!
@@ -138,13 +148,19 @@ export function decide(s: AuctionState, sc: Scout, team: TeamId, price: number):
   if (rivalBids === 5 && plan.held < 3) { // one adjustment when a rival is clearly committed
     const star = sc.teams[team].persona.star
     plan.held = 3
-    plan.max = Math.min(s.teams[team].purse, Math.floor(plan.max * (star > 1.1 ? 1.07 : 0.95)))
+    if (!plan.bluff) plan.max = Math.floor(Math.max(Math.min(spendCap(s, sc, team), plan.max * (star > 1.1 ? 1.07 : 0.95)), 0))
   }
-  const blocked = cannotAfford(s, team, p, price)
+  if (plan.huddle) {
+    delete plan.huddle; plan.held = Math.max(plan.held, 1)
+    const say = verdict(s, sc, team, plan, price, fit(p, needs(s, sc, team)))
+    if (say === 'push' && !plan.bluff) plan.max = Math.floor(Math.min(spendCap(s, sc, team), Math.max(plan.max, price) * (1.03 + nextRandom(s) * 0.13)))
+    else if (say === 'fold') { plan.out = true; return { kind: 'withdraw', text: `talks it over and lets him go at ${money(price)}` } }
+  }
+  const blocked = cannotAfford(s, team, p, price) ?? (price > spendCap(s, sc, team) ? 'must keep money for its other places' : null)
   if (price > plan.max || blocked) {
     plan.out = true
     if (plan.max < p.base) return { kind: 'withdraw', text: plan.reason }
-    return { kind: 'withdraw', text: blocked ? `steps back: ${blocked}` : `steps back at ${money(price)}, above its ${money(plan.max)} ceiling` }
+    return { kind: 'withdraw', text: blocked ? `steps back: ${blocked}` : `steps back at ${money(price)}${lot.bids.some(b => b.team === team) ? pickOut(s, team, lot.no) : ''}` }
   }
   if (price > plan.max * 0.85 && plan.held < 1 && nextRandom(s) < 0.5) { plan.held = 1; return { kind: 'wait' } }
   return { kind: 'bid', reason: plan.reason }
