@@ -36,12 +36,14 @@ export async function startServer(o: Options) {
   const tokens = new Tokens(o.secret || store.secret()), deps = { store, tokens, publicUrl }
   const rooms = new Map<string, Room>()
   const relays = new Map<string, Relay>()
+  /** Codes of single-player auctions whose host has replaced them. */ const replaced = new Set<string>()
   const get = (code: string): Room | null => {
     if (!/^[A-Z2-9]{6}$/.test(code)) return null
     const r = rooms.get(code); if (r) return r
     const saved = store.load(code); if (!saved) return null
     const room = new Room(saved, deps, true); rooms.set(code, room); return room
   }
+  const watchUrl = (r: Relay) => `${publicUrl}/watch/${r.code}?token=${tokens.sign({ k: 'view', r: r.code, v: r.v })}`
   const creates = new Bucket(0.1, 10), joins = new Bucket(1, 30)
   const allowed = new Set([new URL(publicUrl).origin, 'capacitor://localhost', 'https://localhost', 'http://localhost', 'app://auction', ...(o.origins ?? [])])
   const okOrigin = (x?: string) => !x || allowed.has(x) || (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(x))
@@ -84,12 +86,15 @@ export async function startServer(o: Options) {
       let pool: PlayerInfo[] | null = null
       if (b.players) { const p = sanitisePool(b.players); if (typeof p === 'string') return json(s, 400, { error: p }); pool = p }
       if (relays.size >= 500 && !(old && relays.has(old.r))) return json(s, 503, { error: 'The server is sharing as many auctions as it can. Try again later.' })
-      let code = old?.r ?? roomCode(); while (!old && (relays.has(code) || store.load(code))) code = roomCode()
+      if (old && replaced.has(old.r)) return json(s, 403, { error: 'This viewer link was replaced from another window.' })
+      // Replacing gives a new code as well as a new link, because the old link has the old code in it and a code is enough to watch.
+      const fresh = b.renew === true || !old
+      if (old && fresh) { if (replaced.size > 5000) replaced.clear(); replaced.add(old.r); relays.get(old.r)?.drop('The host replaced this viewer link.'); relays.delete(old.r) }
+      let code = fresh ? roomCode() : old!.r; while (fresh && (relays.has(code) || replaced.has(code) || store.load(code))) code = roomCode()
       let r = relays.get(code)
       if (r && old && old.v !== r.v) return json(s, 403, { error: 'This viewer link was replaced from another window.' })
-      if (r) r.use(pool); else relays.set(code, (r = new Relay(code, old?.v ?? 1, pool, publicUrl)))
-      if (b.renew === true) { r.v++; r.drop('The host replaced this viewer link.') }
-      return json(s, 200, { code, token: tokens.sign({ k: 'relay', r: code, v: r.v }), url: `${publicUrl}/watch/${code}?token=${tokens.sign({ k: 'view', r: code, v: r.v })}` })
+      if (r) r.use(pool); else relays.set(code, (r = new Relay(code, fresh ? 1 : old!.v, pool, publicUrl)))
+      return json(s, 200, { code, token: tokens.sign({ k: 'relay', r: code, v: r.v }), url: watchUrl(r) })
     }
     // The same small answers for a whole audience. They carry cache headers, so a content network can serve any number of viewers.
     const w = path.match(/^\/api\/watch\/([A-Z2-9]{6})\/(state|pool|results)$/)
@@ -97,6 +102,7 @@ export async function startServer(o: Options) {
       const c = tokens.verify(new URL(q.url!, 'http://x').searchParams.get('token') ?? ''), t = c?.k === 'view' && c.r === w[1] ? c : null
       if (!t) return json(s, 403, { error: 'This viewer link is not valid. Ask the host for a new one.' })
       const live = relays.get(t.r), r = live ? null : get(t.r)
+      if (replaced.has(t.r)) return json(s, 410, { error: 'This viewer link was replaced. Ask the host for the new one.' })
       if (!live && !r) return json(s, 404, { error: 'This auction is not live right now.' })
       if (live ? live.v !== t.v : !r!.linkOk(t.v)) return json(s, 410, { error: 'This viewer link was replaced. Ask the host for the new one.' })
       const page = w[2] === 'state' ? (live ?? r)!.state() : w[2] === 'pool' ? pageOf((live ?? r)!.poolOf()) : live ? live.results() : r!.resultsPage()
@@ -108,6 +114,9 @@ export async function startServer(o: Options) {
     const m = path.match(/^\/api\/rooms\/([A-Za-z0-9]{6})(\/join|\/watch)?$/), room = m && get(m[1]!.toUpperCase())
     if (m) {
       if (!joins.take(ip(q))) return json(s, 429, { error: 'Too many attempts. Wait a moment and try again.' })
+      // A single-player auction has a code as well, and it works the same way for watching.
+      const shared = !room && relays.get(m[1]!.toUpperCase())
+      if (shared) return m[2] === '/watch' && q.method === 'POST' ? json(s, 200, { url: watchUrl(shared) }) : json(s, 403, { error: 'That code is for watching a single player auction. Choose Spectate to use it.' })
       if (!room) return json(s, 404, { error: 'No room has that code.' })
       if (!m[2] && q.method === 'GET') return json(s, 200, { code: room.code, mode: room.mode, phase: room.auction.s.phase, pool: room.auction.s.config.pool })
       // Spectating with the room code needs no name, no seat and no approval.
@@ -183,6 +192,7 @@ export async function startServer(o: Options) {
         const c = tokens.verify(m.token)
         if (c?.k === 'view') {
           const live = relays.get(c.r), r = live ? null : get(c.r)
+          if (replaced.has(c.r)) return bye('This viewer link was replaced. Ask the host for the new one.', 4003)
           if (!live && !r) { ws.send(JSON.stringify({ t: 'bye', reason: 'This auction is not live right now.' })); return ws.close(4004) } // the page keeps trying, so it opens when the host is back
           if (live ? c.v !== live.v : !r!.linkOk(c.v)) return bye('This viewer link was replaced. Ask the host for the new one.', 4003)
           if (watching >= (o.liveViewers ?? 10_000)) return ws.close(4006) // the page carries on with the cached feed

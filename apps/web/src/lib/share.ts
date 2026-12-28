@@ -95,7 +95,7 @@ export class Share {
     const [room, user] = await Promise.all([claude!.use('room'), claude!.use('user')])
     if (!room) throw new Error('Live viewing is not available in this view. Open the portal on claude.ai while signed in.')
     if ((await user?.canEdit()) === false) throw new Error('Only the owner of this portal can share a live auction from here.')
-    const old = this.token, code = /^[a-z2-9]{8}$/.test(old) ? old : Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')
+    const old = this.token, code = /^[a-z2-9]{6}$/.test(old) ? old : Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')
     const r = await room.join('watch-' + code); this.remember(code)
     let n = 0, line: Promise<unknown> = Promise.resolve(), last = 0, waiting = 0, over = false; const asked = new Map<string, unknown>()
     const send = (m: Feed) => { const x: RoomMsg = m.t === 'full' ? { ...m, players: this.custom() } : m; line = line.then(async () => { const data = await pack(x), id = ++n, of = Math.ceil(data.length / PIECE); for (let i = 0; i < of; i++) { await r.emit('feed', { n: id, i, of, d: data.slice(i * PIECE, (i + 1) * PIECE) }).catch(() => {}); if (of > 1) await sleep(60) } }) }
@@ -109,6 +109,6 @@ export class Share {
     this.wire = { send, close: () => { over = true; clearTimeout(waiting); off(); void line.then(() => r.leave()).catch(() => {}) } }
     // Very large rooms do not announce every arrival, so the whole picture is repeated for anyone it missed.
     const repeat = setInterval(() => { if (this.viewers > 0 && Date.now() - last > 12_000) again() }, 6000), end = this.wire.close; this.wire.close = () => { clearInterval(repeat); end() }
-    this.flow(250); this.full(); this.tell({ state: 'live', code, url: `${ARTIFACT}#watch-${code}` })
+    this.flow(250); this.full(); this.tell({ state: 'live', code: code.toUpperCase(), url: `${ARTIFACT}#watch-${code}` })
   }
 }
