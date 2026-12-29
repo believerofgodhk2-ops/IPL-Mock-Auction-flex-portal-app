@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-/** When the hammer lands, in seconds after the result appears. The sound and every CSS animation in finale.css use the same moment. */
-export const HIT = 0.3, FALL = 0.62
+/** When the hammer lands on a sale, and when UNSOLD falls, in seconds after the result appears. For UNSOLD the same hammer lands at 0.5, once the lights are down, and the word follows it. The sound and every CSS animation in finale.css use the same moment. */
+export const HIT = 0.3, FALL = 0.86
 interface Bit { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; hue: string; drag: number; fall: number; kind: 0 | 1 | 2; spin: number }
 const rnd = (a: number, b: number) => a + Math.random() * (b - a), pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]!
 
@@ -44,6 +44,7 @@ export function Finale({ sold, color }: { sold: boolean; color: string }) {
   return <div className={`finale ${sold ? 'confetti' : 'dark'}`} aria-hidden="true">
     {sold ? <><i className="rays" /><i className="glow" /><i className="wave" /><i className="wave b" /><i className="wave c" /></> : <><i className="beam a" /><i className="beam b" /><i className="beam c" /><i className="spot" /><i className="fissure" /><i className="wave" /></>}
     <Particles sold={sold} color={color} />
-    {sold ? <><svg className="strike" viewBox="0 0 100 100"><use href="#gavel" /></svg><i className="burst" /></> : <><i className="shutter l" /><i className="shutter r" /></>}
+    {sold ? <i className="burst" /> : <><i className="shutter l" /><i className="shutter r" /></>}
+    <svg className="strike" viewBox="0 0 100 100"><use href="#gavel" /></svg>
   </div>
 }

@@ -60,6 +60,17 @@ Quality uses percentiles within the current pool, never fixed rupee amounts, whi
 
 `apps/web/src/ui/jersey.ts` draws one fabric per team from its IPL 2026 colours and kind of pattern, with no logos, sponsors or lettering. `kits.css` places them behind the emblems and fades them to navy behind text. Change a colour or shape in that one file and every banner follows.
 
+## The auctioneer
+
+One person can run an auction for the host from another device, in both modes. The engine's `Actor.auctioneer` gives them every host intent and refuses bids, passes and nominations, whatever team the request names. Their actions are signed `Auctioneer (name)` in the audit log. Membership (seats, invites, removing people) stays with the host.
+
+- **Room size.** Up to 11 people take part, the host included: one for each franchise and one auctioneer (`SEATS` in `room.ts`). Viewers are not counted, and rooms with shared franchises have no such limit.
+- **Choosing them.** The host picks **Auctioneer** beside a name in the people list, the same list that hands out franchises (`auctioneer` message), or sends the link. Giving them a franchise makes them a player again. With no auctioneer, the host runs the auction, with or without a franchise.
+- **Rooms.** The link leads to one seat with the role `auctioneer`. `desk` messages, accepted from the host only, make or replace the link and switch the controls. The server refuses the auctioneer's intents while they are off.
+- **Single player.** The host's browser makes the link's key and stays in charge. `relay.ts` passes requests to it as `desk-act` and returns its answer. Both the relay and the browser refuse requests while the controls are off.
+- **The code.** In single player the host can also give an eight-character code, typed under Single player on the home page. It leads to the same seat as the link, and both change together. `/api/desk-code` looks it up, with a tight limit on attempts. Inside Claude, the host leaves the link's contents in a room named from the code and locked with it (`lockUp` in `lib/desk.ts`). The room code still only lets people watch.
+- **Inside Claude.** Only the owner can send messages in the live room, so requests travel in the auctioneer's presence, signed with the key (`lib/desk.ts`). The key itself is never sent. Each request has a number, so it is carried out once, even if it is repeated or copied by someone else.
+
 ## Commentary
 
 `commentate` in `packages/engine/src/commentary.ts` compares two screen states and returns the lines for what changed. Each line is a list of recorded clips, and `apps/web/src/lib/voice.ts` plays them with Web Audio.
@@ -70,6 +81,8 @@ Quality uses percentiles within the current pool, never fixed rupee amounts, whi
 
 - **Introductions.** Every player is announced in one recorded sentence of 3 to 4.5 seconds, `introOf`: "Incoming Mayank Agarwal, capped Indian right-handed batsman." Hands come from the official list (`bats` and `bowls` in `players.csv`). Every lot opens with `introTime` (4.8 seconds of auction time, more when there is something to say about the set). The engine refuses bids from people and AI alike until it ends, and the countdown does not move.
 - **Set markers.** `markOf` in `engine.ts` marks a lot as first or last of its set, or as the start of the final set. She picks one of five wordings for each (four for a one-player set) and then gives the standard introduction. When the host jumps to another set, or brings up a player from one, `jumped` is set and the final set is not announced again in that auction. First and last still are. **Next set** keeps the order, so it does not count as a jump. Players in the acceleration round have no markers.
+- **Sold and unsold.** `SALES` has nine ways to announce a sale and `NO_SALES` seven for a player without a buyer. Every one names the player, and every sale also names the team and the price, at every playback speed. If the player has no recording (an uploaded pool), the device reads the whole line, so the name is never dropped. Short words spoken slowly pick up a stray sound in the recording, so `HELD` in `record.py` records them at full pace and lengthens them.
+- **The welcome.** Starting the auction opens the `welcome` phase, before the first player. `welcome.ts` holds five parts (greeting, 20th anniversary, franchises, players, begin) with five versions each, so there are 3,125 welcomes, all between 30 and 40 seconds. `lib/welcome.ts` picks the versions from shuffled piles kept on the host's device and sends them with `start`, so every version is used before one repeats. It is spoken at normal speed whatever the playback speed. A pause stops it, and resuming takes up the same passage from its beginning. Only the host can skip it. Without a `welcome` choice, `start` goes straight to the first player. The recordings are in `welcome.mp3`.
 - **The end.** `closing.ts` chooses a goodbye once, when the auction ends, whether by itself or with **Finish auction**: one of five openings, then one of six scripts for the outcome. `full` means every squad is complete. `short` means a team has open places and at most 50 lakh for each (five thirds of the pool's median base price), or less than the cheapest player left. `open` is everything else. One or two short teams are consoled by name. The results page, saved history and every viewer show the same words, and the voice says them at any playback speed.
 - **Delivery.** The style follows measurements of two reference recordings of a live auctioneer: about one call a second when teams trade bids, long pauses when they do not, pitch swings of 11 to 14 semitones on prices, and pitch and level that climb towards the hammer. `STYLE` and `KINDS` in `scripts/commentary/record.py` hold the speed, pitch, swing and loudness for each kind of line. Only the style is copied. The voice is the speech model's own, not the reference speaker's.
 - **Calls.** Every bid is called at once with team and price, in changing order: "Mumbai at 8 crore 25", "8 crore 25, to Mumbai", "Thank you, Mumbai". Each price has three takes: measured, excited (big prices and long contests) and rapid (`Pace` measures the gaps between bids).
@@ -142,7 +155,7 @@ One server process owns each room in memory. A single process handles many rooms
 - **Hidden from viewers.** The random seed (it would reveal the AI teams' limits), the audit log and host actions.
 - **Staying in step.** The host sends what changed, a clock message every one to two seconds, and the whole picture to newcomers or anyone who missed a message. If the host drops out, viewers see the auction paused until they return.
 
-`LSG`'s shield is filled with artwork (`#lsg-art` in `index.html`) in place of a flat colour. `ART` in `crest.tsx` lists such teams.
+`LSG`'s shield is filled with artwork (`#lsg-art` in `index.html`), and `RCB` and `PBKS` with gradients (`#rcb-art`, `#pbks-art`), in place of a flat colour. `ART` in `crest.tsx` lists such teams.
 
 ## Late bids
 
@@ -156,7 +169,7 @@ In about 40% of sales, a bid lands after "going once". `mayLurk` in `engine.ts` 
 
 App previews can block pages from fetching `data:` addresses, which silenced the packed recordings. `packed()` in `platform.ts` unpacks them in the page.
 
-`anniversary/blend.css` gives Lucknow a gradient in place of a flat colour, from its stripe blue into its base red, on the page, player card, highest bid and sold banner. To give another team one, add a `[data-kit=ID]` rule with `--blend` and `--blend-deep`; a unit test checks that text stays readable along the whole of Lucknow's.
+`anniversary/blend.css` gives three teams a gradient in place of a flat colour: Lucknow from its stripe blue into its base red, Bengaluru from navy into scarlet, and Punjab from red into royal blue. It shows on the page, player card, highest bid and sold banner. To give another team one, add a `[data-kit=ID]` rule with `--blend` and `--blend-deep`; a unit test checks that text stays readable along the whole of each.
 
 The highest bid, amount and team name are pure white for every team, during bidding and when sold. `band()` in `ui/wash.tsx` sets the strip behind them: the team colour as it is when white reads at 4.5:1 or better on it, otherwise a deeper shade. Chennai, Hyderabad and Rajasthan are listed in `PLAIN`: the exact official colour with plain white text, by the owner's choice. White on them measures 1.5:1, 3.2:1 and 3.9:1, below the 4.5:1 of WCAG AA. The sold outline uses the same colour. No line is drawn above the strip. When a player is sold the card has one outline on all four sides in the winner's colour (`rim()`), drawn over the content so nothing covers it.
 
@@ -177,7 +190,7 @@ The highest bid, amount and team name are pure white for every team, during bidd
 
 ## Sold and unsold
 
-`ui/finale.tsx` draws the stage around a result (fireworks and streamers, or dust, ash and embers) on one canvas behind the words. `finale.css` has the lights and the movement. `HIT` and `FALL` are the moments the hammer and the word land, and `sound.ts` uses the same ones. Neither file changes the logo, fonts, names or banner. People who ask for reduced motion get the still picture.
+`ui/finale.tsx` draws the stage around a result (fireworks and streamers, or dust, ash and embers) on one canvas behind the words. `finale.css` has the lights and the movement. The same hammer comes down for both: at 0.3 seconds for SOLD, and at 0.5 for UNSOLD, once the lights are down and just before the word falls. `HIT`, `FALL` and `--hit` hold these moments, and `sound.ts` uses the same ones. Neither file changes the logo, fonts, names or banner. People who ask for reduced motion get the still picture.
 
 ## Emblem and app icons
 

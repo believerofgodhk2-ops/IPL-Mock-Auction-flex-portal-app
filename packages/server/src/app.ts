@@ -44,7 +44,7 @@ export async function startServer(o: Options) {
     const room = new Room(saved, deps, true); rooms.set(code, room); return room
   }
   const watchUrl = (r: Relay) => `${publicUrl}/watch/${r.code}?token=${tokens.sign({ k: 'view', r: r.code, v: r.v })}`
-  const creates = new Bucket(0.1, 10), joins = new Bucket(1, 30)
+  const creates = new Bucket(0.1, 10), joins = new Bucket(1, 30), codes = new Bucket(0.2, 12)
   const allowed = new Set([new URL(publicUrl).origin, 'capacitor://localhost', 'https://localhost', 'http://localhost', 'app://auction', ...(o.origins ?? [])])
   const okOrigin = (x?: string) => !x || allowed.has(x) || (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(x))
   const ip = (q: IncomingMessage) => (o.trustProxy && String(q.headers['x-forwarded-for'] ?? '').split(',').pop()?.trim()) || q.socket.remoteAddress || '?'
@@ -68,7 +68,7 @@ export async function startServer(o: Options) {
       const mode = b.mode as Mode; if (mode !== 'open' && mode !== 'assigned') return json(s, 400, { error: 'Choose open lobby or host-assigned.' })
       let pool: PlayerInfo[] | null = null
       if (b.pool === 'custom') { const p = sanitisePool(b.players); if (typeof p === 'string') return json(s, 400, { error: p }); pool = p }
-      const seconds = [30, 15, 10, 5].includes(b.seconds as number) ? (b.seconds as Config['seconds']) : 30, team = isTeam(b.team) ? b.team : null
+      const seconds = [30, 20, 15, 10, 5].includes(b.seconds as number) ? (b.seconds as Config['seconds']) : 30, team = isTeam(b.team) ? b.team : null
       const seed = Number.isInteger(b.seed) ? (b.seed as number) : Math.floor(Math.random() * 2 ** 31)
       const config: Config = { mode, wisher: b.wisher === true, pool: pool ? 'custom' : 'official', seconds, speed: 1, seed, allowDuplicate: b.allowDuplicate === true }
       const a = Auction.create(poolDef(pool), config, team ? { [team]: 'human' } : {})
@@ -110,6 +110,22 @@ export async function startServer(o: Options) {
       const zip = /\bgzip\b/.test(String(q.headers['accept-encoding'] ?? '')), age = w[2] === 'state' ? 1 : w[2] === 'pool' ? 300 : 5
       s.writeHead(200, { 'content-type': 'application/json', 'cache-control': `public, max-age=${age}, s-maxage=${age}, stale-while-revalidate=${age * 2}`, vary: 'accept-encoding', ...(zip && { 'content-encoding': 'gzip' }) })
       return void s.end(q.method === 'HEAD' ? undefined : zip ? page.zip : page.body)
+    }
+    // The auctioneer's link, for a room or a single-player auction. It asks for a name and gives back a seat.
+    if (path === '/api/desk-code' && q.method === 'POST') {
+      if (!codes.take(ip(q))) return json(s, 429, { error: 'Too many attempts. Wait a moment and try again.' })
+      const b = await body(q, 1000), pin = /^[A-Z2-9]{8}$/.test(String(b.pin)) ? String(b.pin) : ''
+      if (pin) for (const r of relays.values()) { const key = r.keyFor(pin); if (key) return json(s, 200, { code: r.code, key }) }
+      return json(s, 404, { error: 'No live auction has that auctioneer code. Check it with the host, whose page has to stay open.' })
+    }
+    const k = path.match(/^\/api\/desk\/([A-Z2-9]{6})$/)
+    if (k && q.method === 'POST') {
+      if (!joins.take(ip(q))) return json(s, 429, { error: 'Too many attempts. Wait a moment and try again.' })
+      const b = await body(q, 10_000), name = clean(b.name, 24) || 'Auctioneer', live = relays.get(k[1]!)
+      if (live) return !live.deskOpen ? json(s, 404, { error: 'The host is not connected yet. Try again in a moment.' }) : live.deskOk(b.invite) ? json(s, 200, { code: live.code, token: tokens.sign({ k: 'chair', r: live.code, key: String(b.invite), name, v: 1 }) }) : json(s, 403, { error: 'This auctioneer link was replaced. Ask the host for a new one.' })
+      const r = get(k[1]!), c = tokens.verify(String(b.invite ?? '')); if (!r) return json(s, 404, { error: 'This auction is not live right now. Try again once the host is back.' })
+      if (c?.k !== 'invite' || c.r !== r.code || c.team !== 'DESK') return json(s, 403, { error: 'This auctioneer link is not valid. Ask the host for a new one.' })
+      const p = r.joinDesk(c.v, name); return typeof p === 'string' ? json(s, 403, { error: p }) : json(s, 200, { code: r.code, token: r.seatToken(p) })
     }
     const m = path.match(/^\/api\/rooms\/([A-Za-z0-9]{6})(\/join|\/watch)?$/), room = m && get(m[1]!.toUpperCase())
     if (m) {
@@ -174,7 +190,7 @@ export async function startServer(o: Options) {
   })
   const alive = new WeakMap<WebSocket, boolean>()
   wss.on('connection', (ws: WebSocket) => {
-    let room: Room | null = null, who: SavedPerson | null = null, strikes = 0, relay: Relay | null = null, role: 'seat' | 'viewer' | 'sharer' = 'seat', signed = false
+    let room: Room | null = null, who: SavedPerson | null = null, strikes = 0, relay: Relay | null = null, role: 'seat' | 'viewer' | 'sharer' | 'chair' = 'seat', signed = false
     let limit = new Bucket(15, 40); alive.set(ws, true)
     const bye = (reason: string, code = 4000) => { ws.send(JSON.stringify({ t: 'bye', reason })); ws.close(code) }
     const late = setTimeout(() => { if (!signed) bye('No sign-in received.', 4002) }, 8000)
@@ -199,6 +215,12 @@ export async function startServer(o: Options) {
           watching++; (live ?? r)!.watch(ws)
           clearTimeout(late); signed = true; role = 'viewer'; relay = live ?? null; room = r; return
         }
+        if (c?.k === 'chair') {
+          const live = relays.get(c.r); if (replaced.has(c.r)) return bye('This auctioneer link was replaced. Ask the host for the new one.', 4003)
+          if (!live?.deskOpen) { ws.send(JSON.stringify({ t: 'bye', reason: 'This auction is not live right now.' })); return ws.close(4004) }
+          if (!live.deskOk(c.key)) return bye('This auctioneer link was replaced. Ask the host for a new one.', 4003)
+          clearTimeout(late); signed = true; role = 'chair'; relay = live; return live.sit(ws, c.name)
+        }
         if (c?.k === 'relay') {
           const live = relays.get(c.r); if (!live || c.v !== live.v) return bye('Sharing has to be started again.', 4003)
           clearTimeout(late); signed = true; role = 'sharer'; relay = live; limit = new Bucket(40, 120); return live.hostJoin(ws)
@@ -209,6 +231,7 @@ export async function startServer(o: Options) {
       }
       // Viewers can check the time and read finished results. Everything else is refused here, before it can reach an auction.
       if (role === 'viewer') return m.t === 'ping' ? ws.send(JSON.stringify({ t: 'pong', c: m.c, now: Date.now() })) : m.t === 'records' ? (relay ? relay.ask(ws, m.id) : room!.results(ws, m.id)) : ws.send(JSON.stringify({ t: 'ack', id: m.id, ok: false, error: 'Viewers can watch but not take part.' }))
+      if (role === 'chair') return m.t === 'ping' ? ws.send(JSON.stringify({ t: 'pong', c: m.c, now: Date.now() })) : m.t === 'intent' ? relay!.fromChair(ws, m.id, m.i) : m.t === 'records' ? relay!.ask(ws, m.id) : ws.send(JSON.stringify({ t: 'ack', id: m.id, ok: false, error: 'Only the host can do that.' }))
       if (!room || !who) return bye('Sign in first.', 4002)
       if (room.person(who.id) !== who) return bye('The host removed you from this room.', 4003)
       room.handle(ws, who, m)

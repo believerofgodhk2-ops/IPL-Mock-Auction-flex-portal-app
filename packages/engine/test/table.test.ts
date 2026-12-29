@@ -33,7 +33,7 @@ describe('franchise tables', () => {
     expect(duel / pairs).toBeGreaterThan(0.75); expect(mid(reply.CSK)).toBeGreaterThan(mid(reply.SRH) * 1.2)
     const all = Object.values(reply).flat(); expect(Math.min(...all)).toBeGreaterThanOrEqual(1600); expect(new Set(all.map(x => Math.round(x / 500))).size).toBeGreaterThan(20)
   }, 60_000)
-  for (const seconds of [30, 15, 10, 5] as const) it(`stops to talk on big calls and always answers before "going once", at ${seconds}s`, () => {
+  for (const seconds of [30, 20, 15, 10, 5] as const) it(`stops to talk on big calls and always answers before "going once", at ${seconds}s`, () => {
     let talks = 0, star = 0, went = 0, quit = 0
     for (const seed of [1, 2, 3]) { const a = start(seed, { seconds }); let who: TeamId | null = null, bids = 0
       while (!over(a)) { a.advance(50); const l = a.s.lot, t = a.thinking()

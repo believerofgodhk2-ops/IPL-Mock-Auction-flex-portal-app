@@ -13,7 +13,7 @@ declare const __VOICE_INDEX__: { clips: Clips }
 export type Conn = 'connecting' | 'online' | 'reconnecting' | 'closed'
 export interface Snap {
   view: View; info: Record<string, PlayerInfo>; players: PlayerInfo[]; sets: string[]; teams: Record<TeamId, Franchise>
-  me: { team: TeamId | null; host: boolean; spectator: boolean; id: string }; room: RoomInfo | null; conn: Conn; closed: string
+  me: { team: TeamId | null; /** Has the host's controls right now. */ host: boolean; spectator: boolean; id: string; /** Runs the auction for the host. The controls come and go as the host decides. */ auctioneer?: boolean }; room: RoomInfo | null; conn: Conn; closed: string
 }
 type Bare<T> = T extends unknown ? Omit<T, 'id'> : never
 export interface Session {
@@ -80,7 +80,7 @@ export class LocalSession extends Base implements Session {
     this.a.advance(step); this.caller.tick(t); this.refresh()
   }
   private refresh() {
-    const s = this.a.s, sig = [s.phase, s.paused, s.nav, s.seq, s.logN, s.audit.length, s.lot?.passed.length, s.config.speed, s.config.seconds, this.caller.last].join()
+    const s = this.a.s, sig = [s.phase, s.welcome?.part, s.paused, s.nav, s.seq, s.logN, s.audit.length, s.lot?.passed.length, s.config.speed, s.config.seconds, this.caller.last].join()
     if (sig === this.sig) return
     const view = makeView(this.a); this.caller.see(view, performance.now()); view.say = structuredClone(s.say ?? [])
     this.sig = [sig.slice(0, sig.lastIndexOf(',')), this.caller.last].join(); this.emit({ view }); this.saving ||= window.setTimeout(this.store, 1500)
@@ -97,6 +97,10 @@ export class LocalSession extends Base implements Session {
     await save('history', [item, ...((await load<HistoryItem[]>('history')) ?? [])].slice(0, 12)); await save('current', undefined)
   }
   async act(i: Intent) { this.tick(); const r = this.a.act(this.actor, i); this.refresh(); return r }
+  /** Something the auctioneer asked for from another device. They hold no franchise, whatever the request says. */
+  fromDesk(name: string, i: Intent): Outcome { if (!this.share.desk.on) return { ok: false, error: 'The host has switched off your controls.' }; this.tick(); const r = this.a.act({ host: true, team: null, name: name || 'Auctioneer', auctioneer: true }, i); this.refresh(); return r }
+  /** Records something the host did about the auctioneer. */
+  note(action: string, detail = '') { this.a.audit(`Host (${this.name})`, action, detail); this.refresh() }
   async ask(): Promise<Outcome> { return { ok: false, error: 'Only available in online rooms.' } }
   async records() { return recordsOf(this.a) }
   private gone() { return (performance.now() - this.last) * this.a.s.config.speed }
@@ -152,18 +156,18 @@ export class RemoteSession extends Far implements Session {
       case 'init': {
         const pool = m.pool ?? officialPool(this.d!, null)
         this.tries = 0; this.id = Math.max(this.id, m.seq); this.setClock(m.view.clock, m.now); if (this.bestRtt === Infinity) this.offset = m.now - Date.now(); this.ping()
-        this.snap = { view: m.view, info: Object.fromEntries(pool.players.map(p => [p.id, p])), players: pool.players, sets: pool.sets, teams: pool.teams, me: this.me(m.you), room: m.room, conn: 'online', closed: '' }
+        this.snap = { view: m.view, info: Object.fromEntries(pool.players.map(p => [p.id, p])), players: pool.players, sets: pool.sets, teams: pool.teams, me: this.me(m.you, m.room), room: m.room, conn: 'online', closed: '' }
         this.emit({}); this.listeners(); return
       }
       case 'patch': if (m.p.clock) this.setClock(m.p.clock, m.now); if (this.snap) this.emit({ view: applyPatch(this.snap.view, m.p) }); return
       case 'clock': return this.setClock(m.clock, m.now)
-      case 'room': if (this.snap) this.emit({ room: m.room, me: this.me(m.you) }); return
+      case 'room': if (this.snap) this.emit({ room: m.room, me: this.me(m.you, m.room) }); return
       case 'pong': { const rtt = Date.now() - m.c; if (rtt <= this.bestRtt * 1.3) { this.bestRtt = Math.min(rtt, this.bestRtt); this.offset = m.now + rtt / 2 - Date.now() } return }
-      case 'bye': if (/not live right now/.test(m.reason)) { this.pendingConn = 'reconnecting'; this.listeners(); return } this.ended = m.reason; if (/longer valid|removed/.test(m.reason)) pref.set('seat:' + this.code, null); return
+      case 'bye': if (/not live right now/.test(m.reason)) { this.pendingConn = 'reconnecting'; this.listeners(); return } this.ended = m.reason; if (/longer valid|removed/.test(m.reason)) pref.set('seat:' + this.code, null); if (/auctioneer|longer valid/.test(m.reason)) pref.set('desk:' + this.code, null); return
       case 'ack': case 'records': this.wait.get(m.id)?.(m); this.wait.delete(m.id)
     }
   }
-  private me(y: { id: string; role: string; team: TeamId | null }) { return { id: y.id, team: y.team, host: y.role === 'host', spectator: y.role === 'spectator' } }
+  private me(y: { id: string; role: string; team: TeamId | null }, room: RoomInfo) { const chair = y.role === 'auctioneer'; return { id: y.id, team: y.team, host: y.role === 'host' || (chair && !!room.desk?.on), ...(chair && { auctioneer: true }), spectator: y.role === 'spectator' } }
   private call(m: object): Promise<ServerMsg | null> {
     if (this.ws?.readyState !== 1) return Promise.resolve(null)
     const id = ++this.id
@@ -172,7 +176,8 @@ export class RemoteSession extends Far implements Session {
   async ask(m: Bare<ClientMsg>): Promise<Outcome & { url?: string }> { const r = await this.call(m); return r?.t === 'ack' ? (r.ok ? { ok: true, url: r.url } : { ok: false, error: r.error ?? 'Refused.', confirm: r.confirm }) : { ok: false, error: 'You are offline. Reconnecting now, so try again in a moment.' } }
   act(i: Intent) { return this.ask({ t: 'intent', i }) }
   async records() {
-    if (this.d) return (await import('./pollwatch.ts')).watchResults(this.code, this.token) // a viewer: one shared answer for the whole audience
-    const r = await this.call({ t: 'records' }); if (r?.t !== 'records') throw new Error('Could not load the records. Try again once you are reconnected.'); return r.records }
+    if (this.d && this.snap?.me.spectator) return (await import('./pollwatch.ts')).watchResults(this.code, this.token) // a viewer: one shared answer for the whole audience
+    let r = await this.call({ t: 'records' }); for (let i = 0; i < 6 && this.snap?.me.auctioneer && r?.t !== 'records'; i++) { await new Promise(f => setTimeout(f, 700)); r = await this.call({ t: 'records' }) } // a single-player host sends them a moment after the end
+    if (r?.t !== 'records') throw new Error('Could not load the records. Try again once you are reconnected.'); return r.records }
   close() { this.dead = true; clearInterval(this.pinger); removeEventListener('online', this.poke); this.ws?.close() }
 }

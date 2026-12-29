@@ -5,7 +5,8 @@ import heroArt from '../anniversary/hero.html?raw'
 import { Btn, Crest, rolesText, useUi } from '../ui/ui.tsx'
 import { api, load, MULTIPLAYER, pref } from '../lib/platform.ts'
 import { useKept } from '../lib/keep.ts'
-import { CARRIER } from '../lib/share.ts'
+import { spacedPin } from '../lib/desk.ts'
+import { CARRIER, findDesk } from '../lib/share.ts'
 import { officialPool, type HistoryItem, type SavedLocal } from '../lib/session.ts'
 
 export function DataStatus({ d }: { d: OfficialData }) {
@@ -53,7 +54,7 @@ export function Home({ d, go }: { d: OfficialData; go: (p: string, s?: unknown) 
       {cur && <div className="row"><Btn kind="gold" onClick={() => go('/play', cur)}>Resume your auction</Btn></div>}
       <p className="fine disclaimer">Unofficial fan project. Not connected with the BCCI, the IPL or any franchise.</p></div><Hero /></section>
     <section className="modes" id="modes" aria-label="Ways to play">
-      {card('single', 'Single player', 'You run one franchise, or just the hammer. The AI scouts, budgets and bids for the rest. Works offline.', <>{pools('Choose who goes under the hammer.')}<article className="wide"><h3>Choose your franchise</h3><TeamChoice d={d} onPick={t => go(`/new/single?team=${t ?? 'none'}${q && '&' + q}`)} /></article></>)}
+      {card('single', 'Single player', 'You run one franchise, or just the hammer. The AI scouts, budgets and bids for the rest. Works offline.', <>{pools('Choose who goes under the hammer.')}<article className="wide"><h3>Choose your franchise</h3><TeamChoice d={d} onPick={t => go(`/new/single?team=${t ?? 'none'}${q && '&' + q}`)} /></article><article className="wide"><h3>Join as auctioneer</h3><p>Has someone asked you to run their auction? Enter the eight-character auctioneer code they gave you. You run the auction and do not bid.</p><AuctioneerForm go={go} />{!CARRIER && <p className="fine">Needs the portal on its server or inside Claude.</p>}</article></>)}
       {card('multi', 'Multiplayer', 'Play live with friends, each running a franchise.', <>{pools('Choose who goes under the hammer in the room you host.')}
         <article><h3>Host a room</h3><p>Create a room and get a separate invite link for every team.</p><Btn onClick={() => go('/new/host' + (q && '?' + q))} disabled={!MULTIPLAYER}>Host a room</Btn>{!MULTIPLAYER && <p className="fine">Needs the deployed app and its server.</p>}</article>
         <article><h3>Join a room</h3><p>Enter the six-character code from your host, or open the team link they sent you.</p><CodeForm label="Join" go={go} /></article></>)}
@@ -66,6 +67,12 @@ export function Home({ d, go }: { d: OfficialData; go: (p: string, s?: unknown) 
   </main>
 }
 export async function joinRoom(code: string, body: object) { const r = await api<{ code: string; token: string }>(`/api/rooms/${code}/join`, body); pref.set('seat:' + r.code, r.token); return r }
+/** For the person asked to run somebody else's single-player auction. */
+function AuctioneerForm({ go }: { go: (p: string) => void }) {
+  const [code, setCode] = useState(''), [busy, setBusy] = useState(false), ui = useUi()
+  return <form className="code" onSubmit={async e => { e.preventDefault(); setBusy(true); try { go(await findDesk(code)) } catch (x) { ui.toast((x as Error).message, 'bad'); setBusy(false) } }}>
+    <label htmlFor="code-auctioneer" className="sr">Auctioneer code</label><input id="code-auctioneer" value={code.length > 4 ? spacedPin(code) : code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))} placeholder="ABCD 2345" autoComplete="off" disabled={!CARRIER} /><Btn type="submit" busy={busy} disabled={!CARRIER || code.length !== 8}>Join</Btn></form>
+}
 function CodeForm({ label, spectator, go }: { label: string; spectator?: boolean; go: (p: string) => void }) {
   const ok = spectator ? !!CARRIER : MULTIPLAYER, [code, setCode] = useState(''), link = spectator ? code.match(/\/watch\/([A-Z0-9]{6})\?token=[\w.-]+|#?watch-([a-z2-9]{6})$/) : null, [busy, setBusy] = useState(false), ui = useUi(), id = 'code-' + label
   return <form className="code" onSubmit={async e => { e.preventDefault(); if (link) return go(link[1] ? link[0] : '/live/' + link[2]); if (!spectator) return go('/room/' + code); if (CARRIER === 'claude') return go('/live/' + code.toLowerCase()); setBusy(true); try { const u = new URL((await api<{ url: string }>(`/api/rooms/${code}/watch`, {})).url); go(u.pathname + u.search) } catch (x) { ui.toast((x as Error).message, 'bad') } setBusy(false) }}>
