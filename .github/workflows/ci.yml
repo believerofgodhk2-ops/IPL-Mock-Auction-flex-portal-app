@@ -78,7 +78,7 @@ jobs:
           npm ci && npm run sync && cd android && chmod +x gradlew
           for i in 1 2 3; do ./gradlew assembleDebug assembleRelease bundleRelease && exit 0; sleep $((i * 40)); done; exit 1
         working-directory: apps/mobile
-        env: { ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", ANDROID_KEY_ALIAS: "${{ secrets.ANDROID_KEY_ALIAS }}", ANDROID_KEY_PASSWORD: "${{ secrets.ANDROID_KEY_PASSWORD }}" }
+        env: { VITE_SERVER_URL: "${{ vars.SERVER_URL || 'https://ipl-mock-auction-flex-portal-app.onrender.com' }}", ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", ANDROID_KEY_ALIAS: "${{ secrets.ANDROID_KEY_ALIAS }}", ANDROID_KEY_PASSWORD: "${{ secrets.ANDROID_KEY_PASSWORD }}" }
       - uses: actions/upload-artifact@v4
         with: { name: android, path: "apps/mobile/android/app/build/outputs/**/*.[aA][pPaA][kKbB]" }
   android-run: # Plays a real auction inside the installed app, on a phone and a tablet.

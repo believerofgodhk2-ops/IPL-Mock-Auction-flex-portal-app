@@ -35,8 +35,11 @@ function InstallGuide({ onClose, install, live }: { onClose: () => void; install
     <h3>Add it to your phone or computer</h3>
     <p>This works when the portal is hosted at its own web address.</p>
     {install && <Btn kind="gold" onClick={install}>Install app</Btn>}
-    <ul><li><b>Chrome or Edge on a computer:</b> press the install icon in the address bar.</li><li><b>Android:</b> open the browser menu and choose Install app or Add to Home screen.</li><li><b>iPhone or iPad:</b> in Safari, tap Share, then Add to Home Screen.</li></ul>
+    <ul><li><b>Chrome or Edge on a computer:</b> press the install icon in the address bar.</li><li><b>Android:</b> open the portal in Chrome, open the browser menu and choose Install app.</li><li><b>iPhone or iPad:</b> in Safari, tap Share, then Add to Home Screen.</li></ul>
     <p>After the first visit, single player also works offline.</p>
+    <h3>Open invite links in the app on Android</h3>
+    <p>Once the app is installed, tapping a room, viewer or auctioneer link opens the app. Without the app, the same link opens in the browser and you can play there.</p>
+    <p>If a link still opens in the browser, hold the app icon, tap <b>App info</b>, then <b>Open by default</b> (some phones call it Set as default), and turn on <b>Open supported links</b>.</p>
     <h3>Run it for multiplayer</h3>
     <ol><li>Install Node.js 22.13 or newer.</li><li>Unzip <b>IPL-2027-Mock-Auction.zip</b> and open a terminal in its folder.</li><li>Run these three commands, one after another:<pre>{'npm install\nnpm run build\nnpm start'}</pre></li><li>Open <b>http://localhost:8787</b>.</li></ol>
     <p>For friends to join from their own homes, it has to run on a web server. The steps are in <b>docs/DEPLOYMENT.md</b> in the ZIP.</p>
