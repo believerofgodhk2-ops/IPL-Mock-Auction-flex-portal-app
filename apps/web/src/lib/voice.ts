@@ -69,6 +69,8 @@ class Voice {
 
   set(v: boolean) { this.on = v; pref.set('commentary', v ? null : '0'); if (v) { this.wake(); void this.load(); const l: Line = switchedOn(); this.hear({ ...l, n: 0, speed: 1, at: 0, ms: 900, cut: true }) } else this.stop(); this.tell() }
   level(v: number) { this.volume = v; pref.set('voiceVolume', String(v)); if (this.room) this.room.gain.value = 0.9 * v; this.tell() }
+  /** Has the opening welcome ready before the host starts. */
+  prepare() { if (this.on && this.ctx?.state === 'running') void this.file('welcome') }
   /** Fetches and decodes what the next few lines need, while the introduction plays. */
   warm(base: number, set: string) { if (this.on && this.ctx?.state === 'running') for (const f of ['common', 'talk', base < 200 ? 'p1' : 'p2', base < 200 ? 'p2' : 'p3', set]) if (this.index.files.includes(f)) void this.file(f) }
   /** Whether the hammer call is still being heard on this device. */
@@ -98,7 +100,7 @@ class Voice {
   private async next(skip = 0) {
     if (this.now || !this.queue.length || !this.on || this.ctx?.state !== 'running') return
     const l = (this.now = this.queue.shift()!), turn = ++this.turn, all = plan(l.parts, l, l.speed, this.index.clips)
-    if (l.kind === 'intro' && !all.clips.length) return synth?.getVoices().length ? this.device(l.text, turn, l.speed) : this.done(turn)
+    if ((l.kind === 'intro' || l.kind === 'result') && !all.clips.length) return synth?.getVoices().length ? this.device(l.text, turn, l.speed) : this.done(turn)
     const files = [...new Set(all.clips.map(c => this.index.clips[c.id]![0]))], got = await Promise.all(files.map(f => this.file(f)))
     if (turn !== this.turn) return
     this.tell()

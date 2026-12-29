@@ -24,7 +24,7 @@ Role letters: O opener, M middle order, F finisher, K wicketkeeper, A all-rounde
 | Purses | Your specification | Eight reconcile with the IPL site (money left plus money spent). PBKS and GT do not |
 | Open and overseas slots | Your specification | All ten reconcile with 25-player squads and 8 overseas |
 | Retained squads | IPL site for CSK, PBKS and GT. A press list for the other seven | Player and overseas counts match for all ten |
-| Estimated value, ratings, batting positions | This project | Estimates, labelled as such |
+| Estimated value, ratings, batting positions | This project | Estimates. The estimated value is used only by the AI teams and is not shown |
 
 The 3 December list had 282 players in 39 sets. By auction morning it had 19 additions, 6 withdrawals and a new set, BA2, which is why the app has 295 players in 40 sets. The official list places late additions such as Conway and Nahid Rana in ordinary sets, so the app does too. They are marked as late additions and can be added to the acceleration round in one click if still unsold.
 

@@ -7,7 +7,7 @@ import { Btn, useSession } from './ui.tsx'
 
 shuffle(Date.now() % 1_000_000) // a different run of phrases each visit, for auctions run on this device
 LocalSession.voice = { on: () => voice.on && voice.state === 'ready', busy: () => voice.hammering }
-const useVoice = () => { useSyncExternalStore(voice.subscribe, () => `${voice.on}${voice.state}${voice.volume}${voice.speaking?.text ?? ''}`); return voice }
+export const useVoice = () => { useSyncExternalStore(voice.subscribe, () => `${voice.on}${voice.state}${voice.volume}${voice.speaking?.text ?? ''}`); return voice }
 /** The words and the voice switch on and off separately. Both start on, and both affect this device only. */
 export const captions = { on: pref.get('subtitles') !== '0', fs: new Set<() => void>(), set(v: boolean) { this.on = v; pref.set('subtitles', v ? null : '0'); for (const f of this.fs) f() } }
 const subs = (f: () => void) => { captions.fs.add(f); return () => { captions.fs.delete(f) } }

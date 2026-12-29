@@ -5,7 +5,7 @@ import { closingAt } from '../src/rules.ts'
 import { bid, cfg, host, pool, quiet } from './helpers.ts'
 
 const play = (seconds: Seconds, seed: number) => { const a = Auction.create(pool, cfg({ seconds, seed }), {}); a.act(host, { t: 'start' }); for (let i = 0; i < 400_000 && a.s.phase !== 'prep' && a.s.phase !== 'ended'; i++) a.advance(500); return a }
-it.each([30, 15, 10, 5] as Seconds[])('about 40%% of sales see a late bid with a %i second countdown', seconds => {
+it.each([30, 20, 15, 10, 5] as Seconds[])('about 40%% of sales see a late bid with a %i second countdown', seconds => {
   let sold = 0, late = 0, carriedOn = 0
   for (let seed = 1; seed <= 6; seed++) for (const r of play(seconds, seed).s.results) { if (r.outcome !== 'SOLD') continue; sold++; const k = r.bids.findIndex(b => b.late); if (k >= 0) { late++; if (r.bids.length > k + 1) carriedOn++ } }
   expect(late / sold).toBeGreaterThan(0.33); expect(late / sold).toBeLessThan(0.48); expect(carriedOn / late).toBeGreaterThan(0.35)

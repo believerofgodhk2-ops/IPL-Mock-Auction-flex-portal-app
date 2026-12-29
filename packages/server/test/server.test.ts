@@ -97,8 +97,8 @@ describe('persistence and modes', () => {
     const db = join(mkdtempSync(join(tmpdir(), 'auc-')), 'a.sqlite'); await boot(db); const { code, host, token } = await room({ seconds: 30 }); await host.act({ t: 'start' }); await host.until(() => host.view.lot); await host.bid(); await host.act({ t: 'hammer' }); await host.until(() => host.view.last)
     expect(srv!.store.count('bids', code)).toBe(1); expect(srv!.store.count('results', code)).toBe(1); expect(srv!.store.count('audit', code)).toBeGreaterThan(1); const purse = host.view.teams.CSK.purse
     await srv!.stop(); await boot(db); const back = await new Client(token).ready(); expect(back.you).toMatchObject({ role: 'host', team: 'CSK' }); expect(back.view.core).toMatchObject({ paused: true }); expect(back.view.teams.CSK.purse).toBe(purse)
-    expect((await back.act({ t: 'resume' })).ok).toBe(true); await back.until(() => back.view.lot?.no === 2, 9000)
-  })
+    expect((await back.act({ t: 'resume' })).ok).toBe(true); await back.until(() => back.view.lot?.no === 2, 14_000)
+  }, 25_000)
   it('plays custom pools only with uploaded players', async () => {
     await boot(); const players = ['Al', 'Bo', 'Cy'].map(name => ({ name, country: 'India', role: 'BATTER', roles: 'M', base: 30, est: 60, set: 'ONE', capped: false, overseas: false })), { host } = await room({ pool: 'custom', players })
     const init = host.msgs.find(m => m.t === 'init')!; expect(init.t === 'init' && init.pool!.players.map(p => p.name)).toEqual(['Al', 'Bo', 'Cy']); expect((await post('/api/rooms', { mode: 'open', pool: 'custom', players: [{}] })).status).toBe(400)

@@ -5,7 +5,7 @@ import { Share } from '@capacitor/share'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 
-const inAuction = () => location.pathname === '/play' || location.pathname.startsWith('/room/')
+const inAuction = () => location.pathname === '/play' || location.pathname.startsWith('/room/') || location.pathname.startsWith('/auctioneer/')
 
 /** Resolves once the launch screen has gone, so the opening sequence is never played behind it. */
 export async function showApp() {
