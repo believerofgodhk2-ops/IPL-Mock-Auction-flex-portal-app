@@ -29,10 +29,10 @@ export interface OfficialData {
 
 export type Mode = 'single' | 'open' | 'assigned'
 export type PoolKind = 'official' | 'custom'
-export type Seconds = 30 | 15 | 10 | 5
+export type Seconds = 30 | 20 | 15 | 10 | 5
 export type Speed = 1 | 4 | 15
 export type PlayerStatus = 'pending' | 'skipped' | 'live' | 'sold' | 'unsold'
-export type Phase = 'lobby' | 'open' | 'result' | 'prep' | 'ended'
+export type Phase = 'lobby' | 'welcome' | 'open' | 'result' | 'prep' | 'ended'
 export type Controller = 'human' | 'ai' | 'none'
 
 export interface Config { mode: Mode; wisher: boolean; pool: PoolKind; seconds: Seconds; speed: Speed; seed: number; allowDuplicate: boolean }
@@ -69,14 +69,15 @@ export interface AuctionState {
   plans: Partial<Record<TeamId, AiPlan>>; missed: Partial<Record<TeamId, Partial<Record<RoleCode, string>>>>
   startedWall: number; endedWall: number; quit: boolean; /** The message chosen when the auction ended. */ closing?: Closing
   /** Set of the last regular lot, and whether the host has jumped to a set by hand. */ markSet?: string; jumped?: boolean
+  /** The opening welcome: the versions chosen, the passage being spoken, and how long until the next. */ welcome?: { picks: number[]; part: number; left: number }
   /** The auctioneer's latest lines (caller.ts). */ say?: Say[]
 }
 
-export interface Actor { host: boolean; team: TeamId | null; name: string }
+export interface Actor { host: boolean; team: TeamId | null; name: string; /** Someone the host has asked to run the auction. They have the host's controls and can never act for a franchise. */ auctioneer?: boolean }
 /** Controls that act on the visible lot carry `nav`, so a double click or a click made on a stale screen is refused. */
 export type Intent =
   | { t: 'bid'; lot: number; price: number } | { t: 'pass'; lot: number }
-  | { t: 'start' } | { t: 'pause' } | { t: 'resume' }
+  | { t: 'start'; /** Which version of each passage the opening welcome uses. Left out, the auction starts straight away. */ welcome?: number[] } | { t: 'skipWelcome' } | { t: 'pause' } | { t: 'resume' }
   | { t: 'hammer'; nav: number } | { t: 'sold'; nav: number; team: TeamId; price: number } | { t: 'unsold'; nav: number }
   | { t: 'reset'; scope: 'lot' | 'auction'; nav: number; confirm?: boolean } | { t: 'quit'; confirm?: boolean }
   | { t: 'nextPlayer'; nav: number; confirm?: boolean } | { t: 'nextSet'; nav: number; confirm?: boolean }

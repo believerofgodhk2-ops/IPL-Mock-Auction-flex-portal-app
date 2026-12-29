@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { Caller } from '../src/caller.ts'
-import { closing, commentate, cues, introOf, OPENERS, Pace, prices, script, spokenMoney, switchedOn, type Cast, type Clips, type Line } from '../src/commentary.ts'
+import { closing, commentate, cues, introOf, NO_SALES, OPENERS, SALES, Pace, plan, prices, script, spokenMoney, switchedOn, type Cast, type Clips, type Line } from '../src/commentary.ts'
 import { Auction, makeView, TEAM_IDS, type Intent } from '../src/index.ts'
 import { closingAt } from '../src/rules.ts'
 import { as, bid, cfg, data, host, pool, quiet } from './helpers.ts'
 const cast: Cast = { info: Object.fromEntries(data.players.map(p => [p.id, p])) }
+const FULLNAME: Record<string, string> = { CSK: 'Chennai Super Kings', MI: 'Mumbai Indians', RCB: 'Royal Challengers Bengaluru', KKR: 'Kolkata Knight Riders', SRH: 'Sunrisers Hyderabad', RR: 'Rajasthan Royals', DC: 'Delhi Capitals', PBKS: 'Punjab Kings', GT: 'Gujarat Titans', LSG: 'Lucknow Super Giants' }
 const H = (a: Auction, i: object) => a.act(host, { nav: a.s.nav, ...i } as Intent)
 
 const recorded = (JSON.parse(readFileSync(new URL('../../../apps/web/public/commentary/index.json', import.meta.url), 'utf8')) as { clips: Record<string, number[]> }).clips
@@ -33,22 +34,36 @@ describe('commentary', () => {
     const len = (k: string) => prices(data.players).reduce((n, x) => n + recorded[`${k}.${x}`]![2]!, 0); expect(len('k')).toBeLessThan(len('c') * 0.92)
   })
   it('asks for other bids before closing, then builds to the hammer with changing words', () => {
-    for (const s of [30, 15, 10, 5]) { const c = cues(s * 1000), names = c.map(x => x[1]); expect(names[0]).toBe('any'); expect(names.slice(-3)).toEqual(['once', 'twice', 'last']); for (const [i, x] of c.entries()) { expect(x[0]).toBeLessThan(s * 1000); if (i) expect(x[0]).toBeLessThan(c[i - 1]![0]) } }
+    for (const s of [30, 20, 15, 10, 5]) { const c = cues(s * 1000), names = c.map(x => x[1]); expect(names[0]).toBe('any'); expect(names.slice(-3)).toEqual(['once', 'twice', 'last']); for (const [i, x] of c.entries()) { expect(x[0]).toBeLessThan(s * 1000); if (i) expect(x[0]).toBeLessThan(c[i - 1]![0]) } }
     const a = quiet(), quietRoom = makeView(a); bid(a, 'MI'); const v = makeView(a), price = spokenMoney(v.lot!.price), hear = (x: typeof v, c: Parameters<typeof closing>[1]) => Array.from({ length: 30 }, () => closing(x, c, cast)!), secs = (l: Line) => l.parts.reduce((n, p) => n + p.clip.split('|')[0]!.split('+').reduce((m, i) => m + recorded[i]![2]!, 0) + (p.pause ?? 50) / 1000, 0)
     for (const l of hear(v, 'once')) expect(l.text).toMatch(/going once…/i); for (const l of hear(v, 'twice')) expect(l.text).toMatch(/going twice…/i); for (const l of hear(v, 'hold')) { expect(l.text).toContain('the Mumbai Indians'); expect(l.text).toContain(price) }
     for (const c of ['any', 'last'] as const) { const said = hear(v, c).map(l => l.text); expect(new Set(said).size).toBeGreaterThanOrEqual(4); for (const [i, x] of said.entries()) if (i) expect(x === said[i - 1] && c === 'last').toBe(false) }
     for (const x of [v, quietRoom]) for (const [c, room] of [['once', 2600], ['twice', 2500], ['last', 2500], ['hold', 4400], ['any', 6000]] as const) for (const l of hear(x, c)) expect(secs(l) * 1000, l.text).toBeLessThan(room)
-    bid(a, 'KKR'); const duel = makeView(a); for (const total of [30_000, 15_000, 10_000, 5000]) { const x = { ...duel, lot: { ...duel.lot!, total } }, [o, t, z] = closingAt(total), asides = new Set<string>(); for (const [c, room] of [['once', o - t], ['twice', t - z]] as const) for (let i = 0; i < 120; i++) { const l = closing(x, c, cast)!; expect(l.parts[0]!.clip).toMatch(c === 'once' ? /^once/ : /^twice/); expect(secs(l) * 1000 - 50, l.text).toBeLessThan(room); if (l.parts[1]) asides.add(l.parts[1].text) }
+    bid(a, 'KKR'); const duel = makeView(a); for (const total of [30_000, 20_000, 15_000, 10_000, 5000]) { const x = { ...duel, lot: { ...duel.lot!, total } }, [o, t, z] = closingAt(total), asides = new Set<string>(); for (const [c, room] of [['once', o - t], ['twice', t - z]] as const) for (let i = 0; i < 120; i++) { const l = closing(x, c, cast)!; expect(l.parts[0]!.clip).toMatch(c === 'once' ? /^once/ : /^twice/); expect(secs(l) * 1000 - 50, l.text).toBeLessThan(room); if (l.parts[1]) asides.add(l.parts[1].text) }
       if (total === 30_000) { expect(asides.size).toBeGreaterThan(7); expect([...asides].join()).toMatch(/Mumbai/); expect([...asides].join()).toMatch(/Kolkata/) } else if (total < 14_000) expect(asides.size).toBe(0) }
     H(a, { t: 'nextPlayer', confirm: true }); expect(closing(makeView(a), 'once', cast)).toBeNull(); a.advance(4800); H(a, { t: 'pause' }); expect(closing(makeView(a), 'once', cast)).toBeNull()
   })
-  it('announces SOLD, then the buyer, then the exact price, with extra weight for big buys', () => {
+  it('announces SOLD, then the player, the buyer, then the exact price, with extra weight for big buys', () => {
     const lines = new Set<string>(), sale = (price: number) => { const a = quiet(); bid(a, 'MI'); const was = makeView(a); H(a, { t: 'sold', team: 'CSK', price }); const l = commentate(was, makeView(a), cast).find(x => x.kind === 'result')!; return l }
     for (let i = 0; i < 20; i++) for (const price of [220, 850]) {
-      const l = sale(price), t = l.text; lines.add(t.replace(/\d.*!/, '')); expect(t).toMatch(/SOLD! (To the )?Chennai Super Kings!/); expect(t.indexOf('SOLD')).toBeLessThan(t.indexOf('Chennai')); expect(t.indexOf('Chennai')).toBeLessThan(t.indexOf(spokenMoney(price))); expect(/whopping|massive|incredible/.test(t)).toBe(price === 850); expect(l.parts[0]!.pause).toBeGreaterThanOrEqual(400)
-      expect(l.parts.reduce((n, p) => n + recorded[p.clip.split('|')[0]!]![2]! + (p.pause ?? 50) / 1000, 0)).toBeLessThan(6.75)
+      const l = sale(price), t = l.text; lines.add(t.replace(/\d.*!/, '')); expect(t).toMatch(/SOLD! Mayank Agarwal! .*Chennai Super Kings/); expect(l.brief.map(p => p.text).join(' ')).toMatch(/SOLD! Mayank Agarwal! Chennai Super Kings! \d/); expect(t.indexOf('SOLD')).toBeLessThan(t.indexOf('Chennai')); expect(t.indexOf('Chennai')).toBeLessThan(t.indexOf(spokenMoney(price))); expect(/whopping|massive|incredible/.test(t)).toBe(price === 850); expect(l.parts[0]!.pause).toBeGreaterThanOrEqual(400)
+      expect(l.parts.reduce((n, p) => n + recorded[p.clip.split('|')[0]!]![2]! + (p.pause ?? 50) / 1000, 0)).toBeLessThan(10)
     }
     expect(lines.size).toBeGreaterThan(8)
+  })
+  it('names the player and the team in every sale, and the player in every line for one who goes unsold', () => {
+    for (const p of [data.players[0]!, data.players[40]!]) for (const t of TEAM_IDS) {
+      const a = quiet(); H(a, { t: 'selectPlayer', pid: p.id, confirm: true }); a.advance(8000); const empty = makeView(a); bid(a, t === 'MI' ? 'KKR' : 'MI'); const was = makeView(a), b = new Auction(pool, structuredClone(a.s))
+      H(a, { t: 'sold', team: t, price: 220 }); H(b, { t: 'unsold' }); const none = quiet(); H(none, { t: 'selectPlayer', pid: p.id, confirm: true }); none.advance(8000); H(none, { t: 'unsold' }); const sold = makeView(a), unsold = makeView(b), alone = makeView(none), used = new Set<string>()
+      for (let i = 0; i < 150; i++) {
+        const s = commentate(was, sold, cast).find(x => x.kind === 'result')!; used.add(s.parts[0]!.clip); for (const parts of [s.parts, s.brief]) { const x = parts.map(q => q.text).join(' '); expect(x).toContain(p.name); expect(x).toContain(FULLNAME[t]); expect(x).toContain('SOLD!'); expect(x).toContain('2 crore 20') }
+        for (const [w, u] of [[was, unsold], [empty, alone]] as const) { const l = commentate(w, u, cast).find(x => x.kind === 'result')!; for (const q of l.parts) if (q.clip.startsWith('unsold')) used.add(q.clip); for (const parts of [l.parts, l.brief]) { const x = parts.map(q => q.text).join(' '); expect(x).toContain(p.name); expect(x).toMatch(/unsold/i) } if (w === was) expect(l.text).not.toMatch(/Nobody|no takers|paddles stay|without a buyer/) }
+      }
+      expect([...used].sort()).toEqual([...SALES, ...NO_SALES].sort())
+    }
+  })
+  it('has the device read the whole result for an uploaded player, so the name is still said', () => {
+    const l = { kind: 'result', heat: 0 } as const; expect(plan([{ clip: 'sold1', text: 'SOLD!' }, { clip: 'n.Nobody Recorded', text: 'Nobody Recorded!' }], l, 1, recorded as unknown as Clips).clips).toEqual([])
   })
   it('opens with one of five lines picked at random, for every team, never the same line twice running', () => {
     for (const t of TEAM_IDS) {
@@ -62,7 +77,7 @@ describe('commentary', () => {
     const a = quiet(); H(a, { t: 'selectSet', set: 'AL1', confirm: true }); a.advance(4800); let v = makeView(a); const step = () => { const n = makeView(a), l = commentate(v, n, cast); v = n; return l }
     bid(a, 'MI'); expect(step()).toMatchObject([{ kind: 'bid', text: expect.stringMatching(/open.*Mumbai|Mumbai.*(open|started).*2 crore!$/) }]); expect(step()).toEqual([])
     bid(a, 'KKR'); expect(step()[0]!.text).toMatch(/(?=.*(Kolkata|Knight Riders)).*2 crore 20!/); a.act(as('MI'), { t: 'pass', lot: a.s.lot!.no }); expect(step()).toMatchObject([{ kind: 'pass', text: expect.stringMatching(/^Mumbai /) }])
-H(a, { t: 'hammer' }); expect(step()).toMatchObject([{ kind: 'result', text: expect.stringMatching(/SOLD! (To the )?Kolkata Knight Riders! .*2 crore 20!/) }]); a.advance(6800); expect(step()).toMatchObject([{ kind: 'intro' }]); H(a, { t: 'unsold' }); expect(step()[0]!.text).toMatch(/unsold/i)
+H(a, { t: 'hammer' }); expect(step()).toMatchObject([{ kind: 'result', text: expect.stringMatching(/SOLD! [A-Z][^!]+! .*Kolkata Knight Riders.* 2 crore 20!/) }]); a.advance(6800); expect(step()).toMatchObject([{ kind: 'intro' }]); H(a, { t: 'unsold' }); expect(step()[0]!.text).toMatch(/unsold/i)
     H(a, { t: 'prep', confirm: true }); expect(step()[0]!.text).toMatch(/nominate/)
   })
   it('covers a whole AI auction: one introduction and one result per lot, and the final price is always called', () => {

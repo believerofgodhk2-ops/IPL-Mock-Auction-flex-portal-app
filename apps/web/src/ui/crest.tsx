@@ -21,8 +21,8 @@ export const EMBLEMS: Record<TeamId, { of: string; art: ReactNode }> = {
 /** The anniversary laurel round the larger crests */
 const LEAVES = [0, 1, 2, 3, 4, 5].map(i => { const a = ((118 + i * 23) * Math.PI) / 180; return { x: 42 + 33 * Math.cos(a), y: 29 + 28 * Math.sin(a), r: 118 + i * 23 + 62, s: 1 - i * 0.07 } })
 
-/** Franchises whose shield carries artwork in place of a flat colour. The picture is defined once, in index.html. */
-const ART: Partial<Record<TeamId, string>> = { LSG: 'url(#lsg-art)' }
+/** Franchises whose shield carries a blend of their jersey colours in place of a flat colour. Each is defined once, in index.html. */
+const ART: Partial<Record<TeamId, string>> = { LSG: 'url(#lsg-art)', RCB: 'url(#rcb-art)', PBKS: 'url(#pbks-art)' }
 /** Below 44px a crest shows only its letters, because the drawing would not read. */
 export function Crest({ id, team, size = 40, grand }: { id: TeamId; team: Franchise; size?: number; grand?: boolean }) {
   const full = size >= 44, body = 'M25 3.500 46.500 10v20.500C46.500 42 37 49.500 25 52.700 13 49.500 3.500 42 3.500 30.500V10z', fs = id.length > 3 ? 10.5 : id.length > 2 ? 12.5 : 14

@@ -11,7 +11,7 @@ export const MARKS = [500, 1000, 1500, 2000, 2500, 3000]
  * AI teams back for a moment and the auctioneer uses it to talk up the contest. `n` is the number of bids so far on this lot.
  */
 export const breath = (lot: number, n: number, before: number, price: number) => MARKS.some(m => before < m && price >= m) || (n >= 6 && (n + lot) % 5 === 0)
-export const money = (lakh: number) => (lakh === 0 ? '₹0' : lakh >= 100 ? `₹${(lakh / 100).toFixed(2)} Cr` : `₹${lakh} lakh`)
+export const money = (lakh: number) => (lakh === 0 ? '₹0' : lakh >= 100 ? `₹${(lakh / 100).toFixed(2)} Cr` : `₹${lakh} Lakh`)
 
 /** Franchise-side limits. Returns null when the franchise can take the player at this price. */
 export function cannotAfford(s: AuctionState, team: TeamId, p: PlayerInfo, price: number): string | null {

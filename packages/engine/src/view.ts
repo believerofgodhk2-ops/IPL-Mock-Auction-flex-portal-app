@@ -9,7 +9,7 @@ export interface TeamView extends TeamState { gaps: RoleCode[]; needs: Record<Ro
 const tallyOf = (bids: { team: TeamId }[]) => { const n: Partial<Record<TeamId, number>> = {}; for (const b of bids) n[b.team] = (n[b.team] ?? 0) + 1; return n }
 export interface View {
   config: Config
-  core: { phase: Phase; /** The player is being introduced and nobody can bid yet. */ intro: boolean; paused: boolean; pauseReason: string; nav: number; set: string; next: number; startedWall: number; endedWall: number; closing?: Closing }
+  core: { phase: Phase; /** The player is being introduced and nobody can bid yet. */ intro: boolean; paused: boolean; pauseReason: string; nav: number; set: string; next: number; startedWall: number; endedWall: number; closing?: Closing; /** The opening welcome, while it is being spoken. */ welcome?: { picks: number[]; part: number } }
   lot: (Omit<Lot, 'remaining' | 'bids' | 'intro'> & { /** The team that has stopped to talk before it answers. */ thinking?: TeamId; bids: Omit<Lot['bids'][number], 'wall' | 'at'>[]; bidCount: number; /** How many times each team has bid on this player. */ tally: Partial<Record<TeamId, number>> }) | null
   clock: { remaining: number; total: number; running: boolean; intro: number }
   last: Omit<Result, 'bids'> | null
@@ -30,7 +30,7 @@ export function makeView(a: Auction): View {
   const s = a.s, l = s.lot
   return structuredClone({
     config: publicConfig(a),
-    core: { phase: s.phase, intro: s.phase === 'open' && !!l?.intro, paused: s.paused, pauseReason: s.pauseReason, nav: s.nav, set: s.sets[s.setIdx] ?? '', next: a.nextPrice(), startedWall: s.startedWall, endedWall: s.endedWall, ...(s.closing && { closing: s.closing }) },
+    core: { phase: s.phase, intro: s.phase === 'open' && !!l?.intro, paused: s.paused, pauseReason: s.pauseReason, nav: s.nav, set: s.sets[s.setIdx] ?? '', next: a.nextPrice(), startedWall: s.startedWall, endedWall: s.endedWall, ...(s.closing && { closing: s.closing }), ...(s.phase === 'welcome' && s.welcome && { welcome: { picks: s.welcome.picks, part: s.welcome.part } }) },
     lot: l && { no: l.no, ...(l.mark && { mark: l.mark }), pid: l.pid, round: l.round, set: l.set, price: l.price, leader: l.leader, total: l.total, passed: l.passed, bidCount: l.bids.length, tally: tallyOf(l.bids), ...(a.thinking() && { thinking: a.thinking()! }), bids: l.bids.slice(-6).map(b => ({ team: b.team, price: b.price, seq: b.seq, by: b.by, ...(b.late && { late: true }), ...(b.reason && { reason: b.reason }) })) },
     clock: clockOf(a),
     last: s.last && (({ bids: _b, ...r }) => r)(s.last),

@@ -1,5 +1,6 @@
 import { breath, closingAt, hash01, increment, MARKS } from './rules.ts'
 import { CLOSINGS, ENDINGS, hardLuck, namedShort, type Closing } from './closing.ts'
+import { WELCOME, welcomeClip } from './welcome.ts'
 import { TEAM_IDS, type PlayerInfo, type TeamId } from './types.ts'
 import type { View } from './view.ts'
 
@@ -13,7 +14,7 @@ import type { View } from './view.ts'
  * `then` is said only if the price has not moved. `pause` is silence after a part, in milliseconds.
  */
 export type Heat = 0 | 1 | 2
-export type LineKind = 'intro' | 'open' | 'bid' | 'pass' | 'warn' | 'result' | 'event'
+export type LineKind = 'intro' | 'open' | 'bid' | 'pass' | 'warn' | 'result' | 'event' | 'welcome'
 export interface Part { clip: string; text: string; pause?: number }
 export interface Line { kind: LineKind; heat: Heat; text: string; parts: Part[]; /** Shorter version for 4x playback. */ brief: Part[]; then?: Part[]; /** `then` follows straight on, because the room is drawing breath. */ soon?: boolean; /** Spoken in full at any playback speed. */ always?: boolean }
 /** Where each recording is, and how long it lasts. From commentary/index.json. */
@@ -26,7 +27,7 @@ const find = (p: Part, clips: Clips): string[] | null => { for (const opt of p.c
  */
 export function plan(parts: Part[], l: { kind: LineKind; heat: Heat }, speed: number, clips: Clips): Plan {
   const rate = [1, 1, 1.01][l.heat]! * (speed > 1 ? 1.12 : 1), gap = [0.05, 0.02, -0.02][l.heat]!, out: Plan['clips'] = []; let at = 0
-  if (l.kind === 'intro' && parts.some(p => !find(p, clips))) return { clips: [], rate, ms: 600 + parts.reduce((n, p) => n + p.text.length, 0) * 65 } // an uploaded player: the device reads the name
+  if ((l.kind === 'intro' || l.kind === 'result') && parts.some(p => !find(p, clips))) return { clips: [], rate, ms: 600 + parts.reduce((n, p) => n + p.text.length, 0) * 65 } // an uploaded player: the device reads the name
   for (const p of parts) { const ids = find(p, clips); ids?.forEach((id, i) => { out.push({ id, at }); at += clips[id]![2] / rate + (i === ids.length - 1 && p.pause ? p.pause / 1000 / speed : gap) }) }
   return { clips: out, rate, ms: Math.round(at * 1000) }
 }
@@ -46,6 +47,7 @@ export class Pace {
 const SHORT: Record<TeamId, string> = { CSK: 'Chennai', MI: 'Mumbai', RCB: 'Bengaluru', KKR: 'Kolkata', SRH: 'Hyderabad', RR: 'Rajasthan', DC: 'Delhi', PBKS: 'Punjab', GT: 'Gujarat', LSG: 'Lucknow' }
 const NICK: Record<TeamId, string> = { CSK: 'the Super Kings', MI: 'the Mumbai Indians', RCB: 'the Royal Challengers', KKR: 'the Knight Riders', SRH: 'the Sunrisers', RR: 'the Royals', DC: 'the Capitals', PBKS: 'the Punjab Kings', GT: 'the Titans', LSG: 'the Super Giants' }
 const FULL: Record<TeamId, string> = { CSK: 'Chennai Super Kings', MI: 'Mumbai Indians', RCB: 'Royal Challengers Bengaluru', KKR: 'Kolkata Knight Riders', SRH: 'Sunrisers Hyderabad', RR: 'Rajasthan Royals', DC: 'Delhi Capitals', PBKS: 'Punjab Kings', GT: 'Gujarat Titans', LSG: 'Lucknow Super Giants' }
+const the = (t: TeamId) => (t === 'RCB' ? '' : 'the ') + FULL[t]
 const FIXED: Record<string, string> = {
   on: 'Commentary on!', accel: 'The acceleration round is under way!', prep: 'The regular sets are paused. Franchises can now nominate players for the acceleration round.',
   // Where a player comes in his set, said before the introduction.
@@ -53,6 +55,7 @@ const FIXED: Record<string, string> = {
   sl0: 'And this is the last player of the set.', sl1: 'Here comes the last name in this set!', sl2: 'We close this set with one more player.', sl3: 'Just one left in this set, and here he is.', sl4: 'Last one, for this set.',
   so0: 'Only one player in this set, and here he is.', so1: 'A set with just one name.', so2: 'One player makes up this whole set.', so3: 'This set has a single player.',
   sz0: 'We now move to the final set of the auction!', sz1: 'Here it is, the final set!', sz2: 'Only one set remains, and it starts now!', sz3: 'We have reached the last set of the auction!', sz4: 'One last set to go, everyone!',
+  ...Object.fromEntries(WELCOME.flatMap((v, i) => v.map((x, n) => [welcomeClip(i, n), x]))),
   ...Object.fromEntries(ENDINGS.map((x, i) => [`end${i}`, x])), ...Object.fromEntries((['full', 'short', 'open'] as const).flatMap(k => CLOSINGS[k].map((x, i) => [`z${k}${i}`, x]))),
   late0: 'Hold on! A new bid!', late1: 'Wait, wait! A late bid!', late2: 'Oh! Just in time!', late3: 'Not done yet!',
   base0: "And let's open at", base1: 'Starting bid,', base2: 'Do we have an opening bid, at', base3: 'We start at',
@@ -62,7 +65,9 @@ const FIXED: Record<string, string> = {
   more0: 'Anybody else?', more1: 'Come on, one more?', more2: 'Any advance?', more3: 'Do we have another bid?',
   once0: 'Going once…', once1: 'Going once…', once2: 'So, going once…', twice0: 'Going twice…', twice1: 'Going twice…', twice2: 'And, going twice…',
   last0: 'Going thrice…', last1: 'All done? All through?', last2: 'Last chance…', last3: 'We will sell, if everybody is sure…', lastu: 'No? Last chance…',
-  sold0: 'And the player is SOLD!', sold1: 'SOLD!', sold2: 'And, SOLD!', sold3: 'The hammer comes down, SOLD!', unsold0: 'Unsold!', unsold1: 'And the player goes unsold.',
+  sold0: 'And the player is SOLD!', sold1: 'SOLD!', sold2: 'And, SOLD!', sold3: 'The hammer comes down, SOLD!',
+  sold4: 'Bang goes the hammer, and he is SOLD!', sold5: 'That is the final call, and he is SOLD!', sold6: 'No more bids, the deal is done! SOLD!', sold7: 'We have a winner! SOLD!', sold8: 'The wait is over, and he is SOLD!',
+  unsold0: 'Unsold!', unsold1: 'And the player goes unsold.', unsold2: 'The paddles stay down, and he goes unsold.', unsold3: 'Not today, I am afraid. He remains unsold.', unsold4: 'Nobody comes in for him, so he goes unsold.', unsold5: 'We have no takers this time. Unsold!', unsold6: 'The hammer falls without a buyer. He is unsold.',
   whop0: 'At a whopping', whop1: 'For a massive', whop2: 'For an incredible', fin0: 'The final price,', fin1: 'At a price of', fin2: 'For', just: 'At the base price of',
   war0: 'This is a bidding war!', war1: 'What a contest!', war2: 'Neither side is backing down!', war3: 'The paddles are flying!', war4: 'The pressure is on!', war5: 'Nobody wants to lose him!', war6: 'It is getting hot in here!', many0: 'So many teams in for him!', many1: 'Everybody wants him!',
   now0: 'Now or never!', now1: 'Speak now!', now2: 'Final chance!', now3: 'Any regrets?', none0: 'Nobody for him?', none1: 'No takers?', none2: 'Surely, somebody?',
@@ -73,6 +78,8 @@ const TEAM: Record<string, (t: TeamId) => string> = {
   at: t => `${SHORT[t]} at`, to: t => `to ${SHORT[t]}!`, wi: t => `with ${SHORT[t]}!`, nk: t => `${NICK[t]}!`, ty: t => `Thank you, ${SHORT[t]}!`, bk: t => `Coming back, ${SHORT[t]}?`,
   ah: t => `Anybody else coming in, ahead of ${SHORT[t]}?`, st: t => `It will stay with ${NICK[t]} so far, at`, hw: t => `with ${NICK[t]}, at`, out: t => `${SHORT[t]} is out!`,
   fa: t => `${FULL[t]}!`, fb: t => `To ${t === 'RCB' ? '' : 'the '}${FULL[t]}!`, cg: t => `Congratulations to ${t === 'RCB' ? '' : 'the '}${FULL[t]}!`,
+  // Where a sold player is going, said after his name.
+  ht0: t => `He is heading to ${the(t)}!`, ht1: t => `He has a new home, with ${the(t)}!`, ht2: t => `He will wear the colours of ${the(t)}!`, ht3: t => `${the(t).replace(/^the/, 'The')} have got their man!`, ht4: t => `Welcome to ${the(t)}!`,
   // A table that has stopped to talk, and what it does next.
   th0: t => `${SHORT[t]} is thinking…`, th1: t => `The ${SHORT[t]} table is talking it over…`, th2: t => `${SHORT[t]} needs a moment…`, th3: t => `Big decision here, for ${SHORT[t]}…`, tk0: t => `Take your time, ${SHORT[t]}.`, tk1: t => `What do you say, ${SHORT[t]}?`, bi: t => `${SHORT[t]} is back in, at`,
   // Persistence, newcomers, last-minute bids, and a kind word for the team that loses.
@@ -181,15 +188,21 @@ function bid(prev: View, v: View, c: Cast, heat: Heat): Line {
   if (side.mine === 1 && l.bidCount > 3) return line('bid', [team(vary('enter', ['en0', 'en1']), t), price], { heat: heat || (hot ? 1 : 0), brief: [team('at', t), price], then, ...soon })
   return line('bid', shape === 'at' ? [team('at', t), price] : shape === 'ty' ? [team('ty', t, 120), price] : [price, team(shape, t)], { heat: heat || (hot ? 1 : 0), then, ...soon })
 }
-/** Hammer, a beat of suspense, then the buyer and the exact price from the recorded sale. */
+/** Every way to announce a sale and a player left without a buyer. */
+export const SALES = ['sold0', 'sold1', 'sold2', 'sold3', 'sold4', 'sold5', 'sold6', 'sold7', 'sold8']
+export const NO_SALES = ['unsold0', 'unsold1', 'unsold2', 'unsold3', 'unsold4', 'unsold5', 'unsold6']
+/** Hammer, a beat of suspense, then always the player, the buyer and the exact price from the recorded sale. */
 function result(prev: View | null, v: View, c: Cast): Line {
-  const r = v.last!, p = c.info[r.pid]!
-  if (r.outcome === 'UNSOLD' || !r.team) return line('result', [some('unsold', ['unsold0', 'unsold1'], 200), name(p)], { heat: 0 })
-  const bids = prev?.lot?.no === r.lot ? prev.lot.bidCount : 0, hot = big(r.price, p.base, bids), price = amount(r.price, hot ? 'h' : 'c', 250), hammer = some('sold', ['sold0', 'sold1', 'sold0', 'sold2', 'sold3'], 420), cheer = !hot && (hammer.clip === 'sold1' || hammer.clip === 'sold2')
+  const r = v.last!, p = c.info[r.pid]!, who = (pause?: number): Part => ({ ...name(p, pause), text: `${p.name}!` }), bids = prev?.lot?.no === r.lot ? prev.lot.bidCount : 0
+  // The host can pass over a player who has bids, so lines about an empty room are kept for when nobody bid.
+  if (r.outcome === 'UNSOLD' || !r.team) { const how = vary('unsold', bids ? ['unsold0', 'unsold1', 'unsold3'] : NO_SALES); return line('result', how === 'unsold3' ? [who(260), fix(how)] : [fix(how, 260), who()], { brief: [fix('unsold0', 100), who()] }) }
+  const hot = big(r.price, p.base, bids), price = amount(r.price, hot ? 'h' : 'c', 250), hammer = some('sold', SALES, 420), n = Number(hammer.clip.slice(4)), cheer = !hot && (hammer.clip === 'sold1' || hammer.clip === 'sold2')
   const lead = hot ? some('whop', ['whop0', 'whop1', 'whop2', 'whop0']) : r.price === p.base ? fix('just') : some('fin', ['fin0', 'fin1', 'fin2'])
-  return line('result', [hammer, team(vary('buyer', ['fa', 'fb']), r.team, 220), ...(cheer ? [] : [lead]), price, ...(cheer ? [team('cg', r.team)] : [])], { heat: hot ? 1 : 0, brief: [fix('sold1', 100), team('fa', r.team), price] })
+  return line('result', [hammer, who(180), team(n > 3 ? `ht${n - 4}` : vary('buyer', ['fa', 'fb']), r.team, 220), ...(cheer ? [] : [lead]), price, ...(cheer ? [team('cg', r.team)] : [])], { heat: hot ? 1 : 0, brief: [fix('sold1', 100), who(60), team('fa', r.team), price] })
 }
 
+/** The passage of the opening welcome that is due now. */
+export const greeting = (v: View): Line | null => { const w = v.core.welcome; return w ? line('welcome', [fix(welcomeClip(w.part, w.picks[w.part]!))], { heat: 1, always: true }) : null }
 /** Lines for the step from one view to the next. Several bids between two views become one line for the latest price. */
 export function commentate(prev: View | null, v: View, c: Cast, heat: Heat = 0): Line[] {
   const out: Line[] = [], l = v.lot, fresh = !!l && prev?.lot?.no !== l.no
@@ -205,6 +218,7 @@ export function commentate(prev: View | null, v: View, c: Cast, heat: Heat = 0):
     }
   }
   if (v.last && (prev?.last?.lot !== v.last.lot || prev.last.outcome !== v.last.outcome)) out.push(result(prev, v, c))
+  if (prev && v.core.welcome && prev.core.welcome?.part !== v.core.welcome.part) out.push(greeting(v)!)
   if (prev && prev.core.phase !== v.core.phase) {
     if (v.core.phase === 'prep') out.push(line('event', [fix('prep')]))
     if (v.core.phase === 'ended' && v.core.closing) out.push(line('event', goodbye(v.core.closing), { always: true }))

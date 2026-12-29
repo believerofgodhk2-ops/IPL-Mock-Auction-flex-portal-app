@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-export type Claims = { k: 'seat'; r: string; p: string; v: number } | { k: 'invite'; r: string; team: string; v: number } | { k: 'view'; r: string; v: number } | { k: 'relay'; r: string; v: number }
+export type Claims = { k: 'seat'; r: string; p: string; v: number } | { k: 'invite'; r: string; team: string; v: number } | { k: 'view'; r: string; v: number } | { k: 'relay'; r: string; v: number } | { k: 'chair'; r: string; key: string; name: string; v: number }
 /** HMAC-signed tokens. The version inside is compared with the stored one, so bumping it revokes the token. */
 export class Tokens {
   private secret: string

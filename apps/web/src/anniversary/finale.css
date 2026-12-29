@@ -1,6 +1,8 @@
 /* SOLD and UNSOLD. Loaded last. --hit is when the hammer lands and --fall when UNSOLD does (ui/finale.tsx has the same numbers).
    Everything here is stage: light, sparks, dust and movement. Fonts, colours of the words, logos and banners stay as they are. */
-.verdict{--hit:.3s;--fall:.62s;isolation:isolate}
+.verdict{--hit:.3s;--fall:.86s;isolation:isolate}.verdict.unsold{--hit:.5s}
+/* The sold screen is already a size container. This gives the hammer the same size and place on UNSOLD. */
+.finale.dark{container-type:size}.finale.dark .strike{margin-top:-34cqmin}
 .verdict-in{position:relative;z-index:2}
 .finale,.finale>*{position:absolute;inset:0;pointer-events:none}.finale{overflow:hidden;z-index:0}
 .finale .bits{width:100%;height:100%}
@@ -17,7 +19,7 @@
 .finale .wave.b{border-width:5px;border-color:#fff;animation-delay:.42s;animation-duration:1.3s}.finale .wave.c{border-width:3px;animation-delay:.6s;animation-duration:1.5s}
 @keyframes fx-wave{0%{transform:scale(.15);opacity:1}100%{transform:scale(5.5);opacity:0}}
 .finale .burst{background:radial-gradient(circle at 50% 36%,#fffbe8 0,#ffe08ae6 22%,#ffd97700 70%);opacity:0;animation:fx-burst .6s var(--hit) ease-out}@keyframes fx-burst{0%{opacity:.95}100%{opacity:0}}
-.finale .strike{inset:auto!important;left:50%!important;top:36%!important;width:min(46cqmin,300px);margin:min(-40cqmin,-160px) 0 0 -2cqmin;transform-origin:86% 88%;opacity:0;filter:drop-shadow(0 14px 18px #000a);animation:fx-strike .72s cubic-bezier(.6,0,.9,.5)}
+.finale .strike{inset:auto!important;left:50%!important;top:36%!important;width:min(46cqmin,300px);margin:min(-40cqmin,-160px) 0 0 -2cqmin;transform-origin:86% 88%;opacity:0;filter:drop-shadow(0 14px 18px #000a);animation:fx-strike .72s calc(var(--hit) - .3s) cubic-bezier(.6,0,.9,.5)}
 @keyframes fx-strike{0%{opacity:0;transform:rotate(58deg) scale(1.25)}18%{opacity:1;transform:rotate(64deg) scale(1.25)}42%{opacity:1;transform:rotate(-14deg) scale(1.1)}55%{opacity:1;transform:rotate(-4deg) scale(1.1)}100%{opacity:0;transform:rotate(-4deg) scale(1.5)}}
 .verdict.sold .mark{animation:rise .8s .5s cubic-bezier(.2,1.5,.4,1) backwards}.verdict.sold .mark *{animation-delay:.6s}.verdict.sold .mark path{animation-delay:.8s}
 .verdict.sold .stamp{animation:fx-slam .5s calc(var(--hit) - .04s) cubic-bezier(.2,1.25,.35,1) backwards}
@@ -30,7 +32,7 @@
 @keyframes fx-crestin{from{opacity:0;transform:scale(2.1) rotate(-12deg)}}
 .lot.is-sold{box-shadow:0 0 0 2px #0a1244b3,0 0 80px 6px color-mix(in srgb,var(--rim) 60%,#ffd977)}
 
-/* ---- UNSOLD: the floodlights go out one by one, the shutters close in, and the word falls ---- */
+/* ---- UNSOLD: the floodlights go out one by one, the shutters close in, the hammer comes down, and the word falls ---- */
 .verdict.unsold{animation:fx-dusk .8s ease-out;background:radial-gradient(ellipse 80% 90% at 50% 46%,#1d2547f2 0,#0b0f26f7 52%,#030510 100%)}
 @keyframes fx-dusk{from{opacity:0}}
 .verdict.unsold .verdict-in{animation:fx-quake .7s var(--fall) cubic-bezier(.3,0,.3,1)}

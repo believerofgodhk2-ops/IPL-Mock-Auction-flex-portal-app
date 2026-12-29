@@ -22,7 +22,7 @@ import { installKits } from './ui/jersey.ts'
 import './anniversary/intro.js'
 import { Btn, SessionCtx, UiProvider, useUi } from './ui/ui.tsx'
 import { Menu } from './ui/menu.tsx'
-import { EMBED, load, pref } from './lib/platform.ts'
+import { api, EMBED, load, pref } from './lib/platform.ts'
 import { kept, REFRESHED, restoreScroll, useKept } from './lib/keep.ts'
 import { loadOfficial, LocalSession, reopen, RemoteSession, type HistoryItem, type SavedLocal, type Session, type Snap } from './lib/session.ts'
 import { DataStatus, Home, joinRoom } from './screens/home.tsx'
@@ -38,7 +38,7 @@ import { Commentary } from './ui/commentary.tsx'
 
 function useRoute() {
   // Inside Claude only a plain #name reaches the page, so a viewer link there ends in #watch-code.
-  const read = () => { const w = IN_CLAUDE && location.hash.match(/^#watch-([a-z2-9]{6})$/); return w ? '/live/' + w[1] : EMBED ? (REFRESHED && kept.get('path')) || '/' : location.pathname + location.search }, [r, setR] = useState(() => { const path = read(), at = path.replace(/\?.*token=.*/, ''); if (!REFRESHED || kept.get('path') !== at) { kept.go(at); kept.set('live', null) } return { path, state: undefined as unknown } })
+  const read = () => { const w = IN_CLAUDE && location.hash.match(/^#watch-([a-z2-9]{6})$/); const k = IN_CLAUDE && location.hash.match(/^#desk-([a-z2-9]{6})-([a-z0-9]{20,40})$/); return k ? `/desk/${k[1]}/${k[2]}` : w ? '/live/' + w[1] : EMBED ? (REFRESHED && kept.get('path')) || '/' : location.pathname + location.search }, [r, setR] = useState(() => { const path = read(), at = path.replace(/\?.*token=.*/, ''); if (!REFRESHED || kept.get('path') !== at) { kept.go(at); kept.set('live', null) } return { path, state: undefined as unknown } })
   useEffect(() => { const f = () => { const path = read(); kept.go(path); setR({ path, state: undefined }) }; addEventListener('popstate', f); if (IN_CLAUDE) addEventListener('hashchange', f); return () => { removeEventListener('popstate', f); removeEventListener('hashchange', f) } }, [])
   const go = useCallback((path: string, state?: unknown) => { if (!EMBED) history.pushState(null, '', path); kept.go(path.replace(/\?.*token=.*/, '')); setR({ path, state }); scrollTo(0, 0) }, [])
   return { ...r, go }
@@ -85,6 +85,18 @@ function WatchGate({ d, code, query, go }: { d: OfficialData; code: string; quer
   const over = s instanceof RemoteSession || s instanceof PollWatch ? s.ended : query && !token ? 'Open the full viewer link the host sent you.' : ''
   return <main id="main" className="narrow"><h1>{over ? 'This viewer link does not work' : 'Watching live'}</h1><p role="status" className="lead">{over || (s instanceof RoomWatch ? s.waiting : s?.pendingConn === 'reconnecting' ? 'Waiting for the host. The auction appears here as soon as they are live.' : 'Joining the auction.')}</p><Btn onClick={() => go('/')}>Go home</Btn></main>
 }
+/** Opens the auctioneer's link, for a room or a single-player auction. It asks for a name so the host can see who it is. */
+function DeskGate({ d, code, query, secret, go }: { d: OfficialData; code: string; query?: URLSearchParams; /** Inside Claude, where the link carries the key itself. */ secret?: string; go: (p: string) => void }) {
+  const invite = useRef(query?.get('token') ?? kept.get('deskinvite:' + code)), id = 'desk:' + code, [token, setToken] = useState(() => (secret ? kept.get(id) : query?.get('token') ? null : pref.get(id))), [s, setS] = useState<RemoteSession | RoomWatch>(), [, bump] = useState(0), [name, setName] = useState(pref.get('name') ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  useEffect(() => { if (query?.get('token')) { kept.set('deskinvite:' + code, invite.current); kept.set('path', '/auctioneer/' + code); history.replaceState(null, '', '/auctioneer/' + code) } }, []) // keep the private link out of history and screenshots
+  useEffect(() => { if (!token) return; const x = secret ? new RoomWatch(d, code, { key: secret, name: token }) : new RemoteSession(code, token, d); x.listeners = () => bump(n => n + 1); setS(x); return () => { x.close(); setS(undefined) } }, [token, code])
+  const enter = async () => { const n = name.trim().slice(0, 24); setErr(''); pref.set('name', n); if (secret) { kept.set(id, n); return setToken(n) } setBusy(true); try { const r = await api<{ token: string }>('/api/desk/' + code, { invite: invite.current, name: n }); pref.set(id, r.token); setToken(r.token) } catch (e) { setErr((e as Error).message) } setBusy(false) }
+  if (s?.snap) return <Live s={s} d={d} go={go} />
+  const over = s instanceof RemoteSession ? s.ended : ''
+  if (token && !over) return <main id="main" className="narrow"><h1>Joining as auctioneer</h1><p role="status" className="lead">{s instanceof RoomWatch ? s.waiting : s?.pendingConn === 'reconnecting' ? 'Waiting for the host. The auction appears here as soon as they are live.' : 'Joining the auction.'}</p><Btn onClick={() => go('/')}>Go home</Btn></main>
+  return <main id="main" className="narrow"><h1>Join as auctioneer</h1><p className="lead">You run the auction for the host: the next player, the next set, sold, unsold, pause and the rest. You cannot take a franchise or bid. The host can switch your controls off at any time.</p>{(err || over) && <p className="bad" role="alert">{err || over}</p>}
+    {secret || invite.current ? <form className="fields" onSubmit={e => { e.preventDefault(); void enter() }}><label>Your name<input value={name} maxLength={24} required autoFocus onChange={e => setName(e.target.value)} /></label><div className="row"><Btn type="submit" kind="gold" busy={busy} disabled={!name.trim()}>Join as auctioneer</Btn></div></form> : <><p>Open the full auctioneer link the host sent you.</p><Btn onClick={() => go('/')}>Go home</Btn></>}</main>
+}
 type InstallEvent = Event & { prompt(): Promise<void> }
 function Shell() {
   const { path, state, go } = useRoute(), [d, setD] = useState<OfficialData>(), [err, setErr] = useState(''), [inst, setInst] = useState<InstallEvent | null>(null), [upd, setUpd] = useState<ServiceWorker | null>(null), [net, setNet] = useState(navigator.onLine)
@@ -96,14 +108,14 @@ function Shell() {
     navigator.serviceWorker.register('/sw.js').then(r => { const see = (w: ServiceWorker | null) => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) setUpd(w) }) }; if (r.waiting && navigator.serviceWorker.controller) setUpd(r.waiting); see(r.installing); r.addEventListener('updatefound', () => see(r.installing)) }).catch(() => {})
     let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true })
   }, [])
-  const [p, qs] = path.split('?'), query = useMemo(() => new URLSearchParams(qs), [qs]), room = p!.match(/^\/room\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase(), seen = p!.match(/^\/watch\/([A-Z0-9]{6})\/?$/)?.[1], shared = p!.match(/^\/live\/([a-z2-9]{6})$/)?.[1], live = p === '/play' || !!room || !!seen || !!shared
+  const [p, qs] = path.split('?'), query = useMemo(() => new URLSearchParams(qs), [qs]), room = p!.match(/^\/room\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase(), seen = p!.match(/^\/watch\/([A-Z0-9]{6})\/?$/)?.[1], shared = p!.match(/^\/live\/([a-z2-9]{6})$/)?.[1], desk = p!.match(/^\/auctioneer\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase(), chair = p!.match(/^\/desk\/([a-z2-9]{6})\/([a-z0-9]{20,40})$/), live = !!desk || !!chair || p === '/play' || !!room || !!seen || !!shared
   return <><a className="skip" href="#main">Skip to content</a>
     <header className="top"><svg className="hl l" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><svg className="hl r" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><button className="brand" onClick={() => !live && go('/')} title="Go home"><svg viewBox="0 0 232 244" aria-hidden="true"><use href="#mark" /></svg><span><b>IPL 2027</b><i>Mock Auction</i></span></button>
       <div className="anniv"><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg><span><b className="foil">IPL <em>20th</em> Anniversary</b><small>Twenty seasons, 2008 to 2027</small></span></div>
       <div className="status">{live && <span className="live">Live</span>}{!net && <span className="tag warn">Offline: single player only</span>}</div><Menu d={d} live={live} go={go} install={inst && (() => void inst.prompt())} /></header>
     {upd && <div className="offline update" role="status">A new version is ready. <Btn onClick={() => upd.postMessage('skip')}>Update now</Btn></div>}
     <Guard>{err ? <main id="main"><p className="bad">{err}</p></main> : !d ? <main id="main" className="hero"><h1>IPL 2027 Mock Auction</h1></main>
-      : room ? <RoomGate key={room} d={d} code={room} query={query} go={go} /> : seen ? <WatchGate key={seen} d={d} code={seen} query={query} go={go} /> : shared ? <WatchGate key={shared} d={d} code={shared} go={go} /> : p === '/play' ? <Play d={d} state={state} go={go} /> : p === '/new/single' || p === '/new/host' ? <Setup key={path} d={d} kind={p === '/new/host' ? 'host' : 'single'} query={query} go={go} />
+      : room ? <RoomGate key={room} d={d} code={room} query={query} go={go} /> : seen ? <WatchGate key={seen} d={d} code={seen} query={query} go={go} /> : desk ? <DeskGate key={desk} d={d} code={desk} query={query} go={go} /> : chair ? <DeskGate key={chair[1]} d={d} code={chair[1]!} secret={chair[2]!} go={go} /> : shared ? <WatchGate key={shared} d={d} code={shared} go={go} /> : p === '/play' ? <Play d={d} state={state} go={go} /> : p === '/new/single' || p === '/new/host' ? <Setup key={path} d={d} kind={p === '/new/host' ? 'host' : 'single'} query={query} go={go} />
       : p!.startsWith('/history/') ? <History d={d} id={p!.slice(9)} go={go} /> : <Home d={d} go={go} />}</Guard>{!live && <Ground />}</>
 }
 /** The pitch at the foot of every page outside the auction room. */

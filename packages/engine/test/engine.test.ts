@@ -225,3 +225,15 @@ describe('wisher mode, replay and views', () => {
     a.act(host, { t: 'start' }); expect(Object.keys(a.s.players)).toEqual(['x1', 'x2']); bid(a, 'LSG'); runOut(a); expect(a.s.phase).toBe('prep')
   })
 })
+
+describe('the auctioneer', () => {
+  const chair = { host: true, team: 'MI' as const, name: 'Meera', auctioneer: true }
+  it('has the host controls, signed with their own name', () => {
+    const a = quiet(); expect(a.act(chair, { t: 'pause' }).ok).toBe(true); expect(a.act(chair, { t: 'resume' }).ok).toBe(true); bid(a, 'RCB'); expect(a.act(chair, { t: 'hammer', nav: a.s.nav }).ok).toBe(true)
+    expect(a.s.audit.filter(x => x.actor === 'Auctioneer (Meera)').length).toBe(3); expect(a.s.log.some(l => l.kind === 'host' && l.text.startsWith('Auctioneer (Meera). '))).toBe(true)
+  })
+  it('can never bid, pass or nominate, even for a team named in the request', () => {
+    const a = quiet(), before = JSON.stringify(a.s.teams), lot = a.s.lot!.no; for (const i of [{ t: 'bid', lot, price: a.nextPrice() }, { t: 'pass', lot }, { t: 'nominate', pid: a.s.lot!.pid }, { t: 'unnominate', pid: a.s.lot!.pid }] as const) { const r = a.act(chair, i); expect(r.ok).toBe(false); expect(!r.ok && r.error).toMatch(/cannot bid/) }
+    expect(JSON.stringify(a.s.teams)).toBe(before); expect(a.s.lot!.leader).toBeNull()
+  })
+})

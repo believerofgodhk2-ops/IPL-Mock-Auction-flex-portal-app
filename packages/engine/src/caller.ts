@@ -1,7 +1,8 @@
 import type { Auction } from './engine.ts'
 import type { TeamId } from './types.ts'
 import type { View } from './view.ts'
-import { closing, commentate, cues, Pace, plan, type Cast, type Clips, type Heat, type Line, type LineKind, type Part } from './commentary.ts'
+import { BREATH, PASSAGES } from './welcome.ts'
+import { closing, commentate, cues, greeting, Pace, plan, type Cast, type Clips, type Heat, type Line, type LineKind, type Part } from './commentary.ts'
 
 /** One spoken line, chosen once and sent to everybody, so the host, bidders and viewers all hear the same recordings. */
 export interface Say {
@@ -10,7 +11,7 @@ export interface Say {
   /** When it began, on the clock of whoever runs the auction, and how long it takes. */ at: number; ms: number
   /** It overtakes the line before it, which stops at once. Otherwise that line is always heard to its end. */ cut?: boolean
 }
-const RANK: Record<LineKind, number> = { pass: 0, open: 1, bid: 1, warn: 1, intro: 2, event: 2, result: 3 }
+const RANK: Record<LineKind, number> = { pass: 0, open: 1, bid: 1, warn: 1, intro: 2, event: 2, result: 3, welcome: 2 }
 /** Quiet after the hammer call before the next player, which also covers slow connections. */
 const REST = 1200, KEEP = 4
 
@@ -38,7 +39,7 @@ export class Caller {
   /** Call as time passes, after the auction has moved forward. */
   tick(now: number) {
     const s = this.a.s, l = s.lot
-    if (s.paused !== this.held) { this.held = s.paused; if (s.paused && this.cur?.kind !== 'result') { this.queue = []; this.cur = null; this.more = null } }
+    if (s.paused !== this.held) { this.held = s.paused; if (s.paused && this.cur?.kind !== 'result') { this.queue = []; this.cur = null; this.more = null } else if (!s.paused && s.phase === 'welcome' && this.prev) { const g = greeting(this.prev); if (g) this.push([g], now) } } // a paused welcome takes up its passage again
     if (this.cur && now >= this.ends) this.cur = null
     if (this.more && now >= this.more.at) { const { line } = this.more; this.more = null; if (!this.cur && !this.queue.length && this.fits(line)) this.queue.push(line) }
     if (l && s.phase === 'open' && !s.paused && !l.intro && s.config.speed <= 4 && this.prev) {
@@ -47,6 +48,7 @@ export class Caller {
       const line = due && closing(this.prev, due[1], this.cast); if (line) this.push([line], now)
     }
     this.pump(now)
+    if (s.welcome && s.phase === 'welcome' && !s.paused && this.cur?.kind === 'welcome') s.welcome.left = (this.ends - now + (s.welcome.part === PASSAGES - 1 ? BREATH.end : BREATH.between)) * s.config.speed
     // The next player waits for the end of the hammer call, at every speed that has a voice.
     if (s.phase === 'result' && s.config.speed <= 4 && this.listening()) {
       const need = this.cur?.kind === 'result' ? this.ends - now + (s.config.speed > 1 ? 300 : REST) : this.queue.some(q => q.kind === 'result') ? 600 : 0
@@ -60,7 +62,7 @@ export class Caller {
     return next - s.clock > plan(l.parts, l, 1, this.clips).ms * 0.85
   }
   /** After a reload: says again whatever the reload cut short. */
-  resume(savedAt: number, now: number) { const x = this.said.at(-1); if (x && x.speed <= 4 && x.at + x.ms > savedAt) this.speak({ kind: x.kind, heat: x.heat, text: x.text, parts: x.parts, brief: x.parts }, now, true) }
+  resume(savedAt: number, now: number) { const x = this.said.at(-1); if (x && x.speed <= 4 && x.at + x.ms > savedAt) this.speak({ kind: x.kind, heat: x.heat, text: x.text, parts: x.parts, brief: x.parts, ...(x.kind === 'welcome' && { always: true }) }, now, true) }
 
   /** Always the current price: a new bid replaces anything waiting and cuts off the call it has overtaken. */
   private push(lines: Line[], now: number) {
@@ -71,7 +73,7 @@ export class Caller {
       this.queue = this.queue.filter(q => RANK[q.kind] > r || (r >= 2 && RANK[q.kind] >= 2 && q.kind !== l.kind))
       if (l.kind === 'pass' && (this.cur || this.queue.length)) continue
       this.queue.push(l); const c = this.cur
-      if (c && ((r === 1 && RANK[c.kind] <= 1 && this.ends - now > 150) || l.kind === 'intro' || (r >= 2 && (RANK[c.kind] < 2 || (c.kind === 'intro' && l.kind !== 'event'))))) { this.cur = null; cut = true }
+      if (c && ((r === 1 && RANK[c.kind] <= 1 && this.ends - now > 150) || l.kind === 'intro' || (c.kind === 'welcome' && l.kind !== 'welcome') || (r >= 2 && (RANK[c.kind] < 2 || (c.kind === 'intro' && l.kind !== 'event'))))) { this.cur = null; cut = true }
     }
     this.pump(now, cut)
   }

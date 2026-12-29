@@ -10,7 +10,8 @@ import { band, rim, Wash } from '../ui/wash.tsx'
 import { HostPanel } from './host.tsx'
 import { Nominate, Prep } from './accel.tsx'
 import { Invites, TeamDetails } from './lobby.tsx'
-import { ViewAuction } from './share.tsx'
+import { AuctioneerButton, DeskStrip } from './desk.tsx'
+import { inRoom, ViewAuction } from './share.tsx'
 
 const C = 2 * Math.PI * 52
 /** Only this component touches the DOM while the clock runs, and only with a dash offset and a number. */
@@ -71,6 +72,15 @@ export function MiniToast() {
   return <div key={last.lot} className={`mini ${f ? 'good' : 'bad'}`} data-kit={last.team ?? undefined} style={f ? band(f.color, last.team) : undefined}>{f ? <><b>Sold</b><span>{last.name} to {last.team}, {money(last.price)}</span></> : `Unsold: ${last.name}`}</div>
 }
 
+/** Shown while the auctioneer opens the event. Her words are in the subtitles above. */
+export function Welcome() {
+  const { snap } = useSession(), { act, busy } = useAct(), w = snap.view.core.welcome!
+  return <section className="lot welcome" aria-label="Opening welcome"><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg>
+    <h1>Welcome to the IPL{'\u00a0'}2027 Mock{'\u00a0'}Auction</h1><p className="foil">Celebrating the 20th anniversary of the IPL</p>
+    <div className="steps" role="img" aria-label={`Part ${w.part + 1} of ${w.picks.length}`}>{w.picks.map((_, i) => <i key={i} className={i < w.part ? 'done' : i === w.part ? 'now' : ''} />)}</div>
+    <p className="muted">{snap.view.core.paused ? 'Paused. ' : ''}The first player comes up when the auctioneer has finished.</p>{snap.me.host && <Btn busy={busy === 'skipWelcome'} onClick={() => void act({ t: 'skipWelcome' })}>Skip welcome</Btn>}</section>
+}
+
 export function LotCard() {
   const { snap } = useSession(), { act, busy } = useAct(), { lot, last, core, teams, config } = snap.view, me = snap.me.team, [photo, fail] = usePhoto(lot ? snap.info[lot.pid] : undefined)
   if (!lot) return <div className="lot empty"><p>Bringing up the next player.</p></div>
@@ -82,9 +92,9 @@ export function LotCard() {
     <div className="lot-top"><span>Lot {lot.no}{lot.round === 'accel' ? ', acceleration round' : `, set ${lot.set}`}</span><Credit photo={photo} />{core.paused && <span className="tag warn">{core.pauseReason || 'Paused'}</span>}</div>
     <div className="lot-main"><Portrait p={p} photo={photo} fail={fail} />
       <div className="who"><h1 style={{ '--name': p.name.length, '--word': Math.max(...p.name.split(/\s+/).map(w => w.length)) } as React.CSSProperties}><span>{p.name}</span></h1><p className="facts"><b className={`role ${roleClass(p)}`}>{roleLabel(p)}</b><span>{p.country}</span>{p.bats && <span>{p.bats === 'L' ? 'Left' : 'Right'}-handed bat</span>}{p.bowls && p.role !== 'WICKETKEEPER' && <span>{p.bowls}</span>}{p.age && <span>Age {p.age}</span>}<span>{p.capped ? 'Capped' : 'Uncapped'}</span>{p.overseas && <span>Overseas</span>}</p>
-        <dl className="nums"><div><dt>Base price</dt><dd>{money(p.base)}</dd></div><div><dt>Estimated value</dt><dd>{money(p.est)}</dd></div>{sec && <div><dt>{p.role === 'BATTER' ? 'Bats as' : 'Also'}</dt><dd>{sec}</dd></div>}</dl>
+        <dl className="nums"><div><dt>Base price</dt><dd>{money(p.base)}</dd></div>{sec && <div><dt>{p.role === 'BATTER' ? 'Bats as' : 'Also'}</dt><dd>{sec}</dd></div>}</dl>
         {(p.notes || p.extra) && <p className="muted pnotes">{[p.notes, ...Object.entries(p.extra ?? {}).map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join('. ')}</p>}</div><Ring /></div>
-    <div className="paddle"><div><span>{lead ? <b className="hb">Highest bid</b> : core.intro ? 'Base price' : 'Opening price'}</span><strong className="price"><Count value={lot.price} /></strong></div>{lead ? <div className="leader"><Crest id={lot.leader!} team={lead} size={84} /><span>{lead.name}{mine && <small>That is you</small>}</span></div> : <div className="leader"><span>{core.intro ? 'Meet the player' : 'No bids yet'}</span></div>}</div>
+    <div className="paddle"><div><span>{lead ? <b className="hb">Highest bid</b> : core.intro ? 'Base price' : 'Opening price'}</span><strong className="price"><Count value={lot.price} /></strong></div>{lead ? <div className="leader"><Crest id={lot.leader!} team={lead} size={84} /><span>{lead.name}{mine && <small>Your Team</small>}</span></div> : <div className="leader"><span>{core.intro ? 'Meet the player' : 'No bids yet'}</span></div>}</div>
     {me && <div className="bidbar"><Btn kind="gold" className="bidbtn" disabled={!!why} busy={busy === 'bid'} aria-keyshortcuts="b" onClick={() => void act({ t: 'bid', lot: lot.no, price: core.next })}>Bid {money(core.next)}<kbd>B</kbd></Btn><Btn className="passbtn" disabled={closed || mine || out} title="Final for this player" busy={busy === 'pass'} onClick={() => void act({ t: 'pass', lot: lot.no })}>{out ? 'Passed' : 'Pass'}</Btn><p className="muted">{why || `${money(t!.purse)} left, ${t!.slots} slots, ${t!.overseas} overseas. A pass is final for this player.`}</p></div>}
     {last && config.speed === 1 && <Result last={last} p={p} />}
   </section>
@@ -118,15 +128,15 @@ export function Stage({ leave, preview }: { leave: () => void; preview?: () => v
   const go = useRef(() => {}); go.current = () => { const { lot, core, teams } = v, me = snap.me.team; if (me && lot && core.phase === 'open' && !core.intro && !core.paused && lot.leader !== me && !lot.passed.includes(me) && core.next <= teams[me].purse) void act({ t: 'bid', lot: lot.no, price: core.next }) }
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key.toLowerCase() !== 'b' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input,select,textarea')) return; e.preventDefault(); go.current() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [])
   useEffect(() => { if (v.last && v.config.speed === 1) (v.last.outcome === 'SOLD' ? sound.sold() : sound.unsold()) }, [v.last?.lot, v.last?.outcome])
-  useEffect(() => { toTop() }, [v.core.phase === 'prep'])
+  useEffect(() => { toTop() }, [v.core.phase === 'prep', !!v.core.welcome])
   const left = Object.values(v.players).filter(p => p.status === 'pending' || p.status === 'skipped').length
   return <><Announcer /><Wash />
-    <div className="bar2 stage-bar"><Btn kind="quiet" onClick={leave}>Leave</Btn><span className="grow muted where">{v.core.phase === 'prep' ? 'Acceleration round preparation' : v.accel.stage === 'live' ? `Acceleration round, ${v.accel.list.length} players` : `Set ${v.core.set}, ${left} players to come`}</span>
+    <div className="bar2 stage-bar"><Btn kind="quiet" onClick={leave}>Leave</Btn><span className="grow muted where">{v.core.welcome ? 'Opening welcome' : v.core.phase === 'prep' ? 'Acceleration round preparation' : v.accel.stage === 'live' ? `Acceleration round, ${v.accel.list.length} players` : `Set ${v.core.set}, ${left} players to come`}</span>
       {host && v.config.mode === 'single' && v.core.phase !== 'prep' && <span className="seg" role="group" aria-label="Playback speed">{([1, 4, 15] as const).map(x => <button key={x} aria-pressed={v.config.speed === x} onClick={() => void act({ t: 'speed', speed: x })}>{x === 1 ? 'Real time' : x + 'x'}</button>)}</span>}
       {host && v.core.phase !== 'prep' && <Btn onClick={() => void act({ t: v.core.paused ? 'resume' : 'pause' })}>{v.core.paused ? 'Resume' : 'Pause'}</Btn>}
-      {snap.me.team && v.core.phase !== 'prep' && v.accel.stage !== 'live' && <Btn onClick={() => setDlg('nom')}>Nominate player</Btn>}{snap.room && <Btn onClick={() => setDlg('room')}>Room</Btn>}
+      {snap.me.team && v.core.phase !== 'prep' && v.accel.stage !== 'live' && <Btn onClick={() => setDlg('nom')}>Nominate player</Btn>}{inRoom(snap) && <Btn onClick={() => setDlg('room')}>Room</Btn>}<AuctioneerButton />
       {!snap.me.spectator && <ViewAuction preview={preview} />}<CommentaryToggle /><Btn aria-pressed={snd} onClick={() => { sound.set(!snd); setSnd(!snd) }}>{snd ? 'Sound on' : 'Sound off'}</Btn></div>
-    <main id="main" className="stage"><div className="left"><Commentary />{v.core.phase === 'prep' ? <><Prep />{host && <HostPanel />}</> : <><LotCard />{host && <HostPanel />}<LiveAction /></>}</div><aside><Scoreboard /><Log /></aside></main>
+    <main id="main" className="stage"><div className="left"><Commentary /><DeskStrip />{v.core.phase === 'prep' ? <><Prep />{host && <HostPanel />}</> : v.core.welcome ? <><Welcome />{host && <HostPanel />}</> : <><LotCard />{host && <HostPanel />}<LiveAction /></>}</div><aside><Scoreboard /><Log /></aside></main>
     {v.config.speed > 1 && <MiniToast />}
     {dlg === 'nom' && <Dialog wide title="Nominate for the acceleration round" onClose={() => setDlg('')}><Nominate /></Dialog>}{dlg === 'room' && <Dialog wide title="Room" onClose={() => setDlg('')}><Invites /></Dialog>}</>
 }

@@ -17,7 +17,7 @@ class C {
   send(m: object) { this.ws.send(JSON.stringify(m)) }
   async ask(m: object) { const id = ++this.id; this.send({ id, ...m }); await until(() => this.msgs.some(x => x.id === id)); return this.msgs.find(x => x.id === id)! }
 }
-const room = async () => { const r = await post('/api/rooms', { mode: 'open', name: 'Asha', team: 'CSK', wisher: true }), host = new C(r.token); await until(() => host.view); return { code: r.code, host } }
+const room = async (o = {}) => { const r = await post('/api/rooms', { mode: 'open', name: 'Asha', team: 'CSK', wisher: true, ...o }), host = new C(r.token); await until(() => host.view); return { code: r.code, host } }
 
 it('a viewer link shows the live room and can change nothing', async () => {
   await boot(); const { code, host } = await room(), { url } = await host.ask({ t: 'viewer' }); expect(url).toMatch(new RegExp(`^https://auction.example.com/watch/${code}\\?token=`))
@@ -77,7 +77,7 @@ it('a viewer on a stalled line is skipped, then caught up, while everyone else s
 it('the server speaks once for the whole room: host, bidders, live viewers and cached viewers get the same lines', async () => {
   await boot(); const { code, host } = await room(), { url } = await host.ask({ t: 'viewer' }), v = new C(link(url)); await until(() => v.view); await host.ask({ t: 'intent', i: { t: 'start' } }); await until(() => host.view!.lot); for (const r of srv!.rooms.values()) r.auction.s.lot!.intro = 1; await until(() => !host.view!.core.intro)
   await host.ask({ t: 'intent', i: { t: 'bid', lot: 1, price: host.view!.core.next } }); await host.ask({ t: 'intent', i: { t: 'hammer', nav: host.view!.core.nav } }); await until(() => host.view!.say.at(-1)?.kind === 'result' && v.view!.say.at(-1)?.kind === 'result')
-  const say = host.view!.say; expect(say.map(x => x.kind)).toEqual(expect.arrayContaining(['intro', 'result'])); expect(v.view!.say).toEqual(say); expect(say.at(-1)!.ms).toBeGreaterThan(2500); expect(say.at(-1)!.text).toMatch(/SOLD! (To the )?Chennai Super Kings!/)
+  const say = host.view!.say; expect(say.map(x => x.kind)).toEqual(expect.arrayContaining(['intro', 'result'])); expect(v.view!.say).toEqual(say); expect(say.at(-1)!.ms).toBeGreaterThan(2500); expect(say.at(-1)!.text).toMatch(/SOLD! Mayank Agarwal! .*Chennai Super Kings/)
   const page = (await (await fetch(`http://localhost:${srv!.port}/api/watch/${code}/state?token=${encodeURIComponent(link(url))}`)).json()) as { view: View }; expect(page.view.say.at(-1)).toEqual(say.at(-1))
 })
 it('a single-player auction has a room code that works like a room\'s, until the host replaces it', async () => {
@@ -87,4 +87,57 @@ it('a single-player auction has a room code that works like a room\'s, until the
   const n = await post('/api/share', { token: s.token, renew: true }); expect(n.code).not.toBe(s.code); await until(() => v.closed === 4000 || v.closed === 4003); expect((await post(`/api/rooms/${s.code}/watch`, {})).status).toBe(404); expect((await post(`/api/rooms/${n.code}/watch`, {})).url).toBe(n.url)
   const old = new C(link(s.url)); await until(() => old.closed === 4003); expect(old.msgs[0]!.reason).toMatch(/replaced/); expect((await fetch(`http://localhost:${srv!.port}/api/watch/${s.code}/state?token=${link(s.url)}`)).status).toBe(410); expect((await post('/api/share', { token: s.token })).status).toBe(403)
   await srv!.stop(); await boot({ secret: 's' }); const back = await post('/api/share', { token: n.token }); expect([back.code, back.url]).toEqual([n.code, n.url])
+})
+
+// ---- the auctioneer ----
+it('room: the auctioneer has the host controls, no franchise, and only while the host allows it', async () => {
+  await boot(); const { code, host } = await room(), { url } = await host.ask({ t: 'desk', do: 'link' }); expect(url).toMatch(new RegExp(`^https://auction.example.com/auctioneer/${code}\\?token=`))
+  const guest = await post(`/api/rooms/${code}/join`, { name: 'Ravi' }), g = new C(guest.token); await until(() => g.view); expect((await g.ask({ t: 'desk', do: 'link' })).error).toMatch(/Only the host/)
+  const j = await post(`/api/desk/${code}`, { invite: link(url), name: 'Meera' }), m = new C(j.token); await until(() => m.view); expect(m.msgs.find(x => x.t === 'init')!.you).toMatchObject({ role: 'auctioneer', team: null })
+  await until(() => host.msgs.findLast(x => x.t === 'room')?.room.desk?.online); expect(host.msgs.findLast(x => x.t === 'room')!.room.desk).toEqual({ name: 'Meera', online: true, on: true })
+  const act = (c: C, i: object) => c.ask({ t: 'intent', i: { nav: host.view!.core.nav, ...i } })
+  expect((await act(m, { t: 'start' })).ok).toBe(true); await until(() => host.view!.lot); expect((await act(m, { t: 'pause' })).ok).toBe(true); await until(() => host.view!.core.paused); expect((await act(m, { t: 'resume' })).ok).toBe(true)
+  for (const r of srv!.rooms.values()) r.auction.s.lot!.intro = 1; await until(() => !m.view!.core.intro)
+  expect((await act(m, { t: 'bid', lot: 1, price: m.view!.core.next })).error).toMatch(/cannot bid/); expect((await m.ask({ t: 'claim', team: 'MI' })).error).toMatch(/cannot take a franchise/); const id = m.msgs.find(x => x.t === 'init')!.you.id; expect((await m.ask({ t: 'auctioneer', person: id })).error).toMatch(/Only the host/)
+  for (const x of [{ t: 'desk', do: 'on' }, { t: 'desk', do: 'renew' }, { t: 'remove', person: 'x' }, { t: 'invite', team: 'MI' }, { t: 'assign', person: id, team: 'MI' }]) expect((await m.ask(x)).error).toMatch(/Only the host/)
+  // Off: refused at once, and the auctioneer cannot turn it back on
+  await host.ask({ t: 'desk', do: 'off' }); expect((await act(m, { t: 'pause' })).error).toMatch(/switched off/); await until(() => m.msgs.findLast(x => x.t === 'room')!.room.desk.on === false); expect((await act(host, { t: 'pause' })).ok).toBe(true); expect((await act(host, { t: 'resume' })).ok).toBe(true)
+  await host.ask({ t: 'desk', do: 'on' }); expect((await act(m, { t: 'pause' })).ok).toBe(true)
+  // The same link leads to the same seat; replacing it removes them
+  const again = await post(`/api/desk/${code}`, { invite: link(url), name: 'Meera' }), m2 = new C(again.token); await until(() => m2.view && m.closed === 4001); await host.ask({ t: 'desk', do: 'renew' }); await until(() => m2.closed === 4003)
+  expect((await post(`/api/desk/${code}`, { invite: link(url), name: 'x' })).status).toBe(403); const back = new C(again.token); await until(() => back.closed === 4003)
+  expect(srv!.rooms.get(code)!.auction.s.audit.filter(x => x.actor === 'Auctioneer (Meera)').length).toBe(4)
+})
+it('single player: requests from the auctioneer reach the host and are answered, and nobody else can send them', async () => {
+  await boot(); const key = 'abcdefghjkmnpqrstuvwxyz234', s = await post('/api/share', {}), h = new C(s.token), a = Auction.create(poolDef(null), { mode: 'single', wisher: false, pool: 'official', seconds: 30, speed: 1, seed: 5, allowDuplicate: false }, {}); await until(() => h.msgs.some(m => m.t === 'viewers'))
+  expect((await post(`/api/desk/${s.code}`, { invite: key, name: 'Meera' })).status).toBe(404); h.send({ t: 'desk', key, on: true }); h.send({ t: 'full', view: makeView(a) }); const v = new C(link(s.url)); await until(() => v.view)
+  expect((await post(`/api/desk/${s.code}`, { invite: key.slice(0, -1) + 'x', name: 'x' })).status).toBe(403); const j = await post(`/api/desk/${s.code}`, { invite: key, name: 'Meera' }), m = new C(j.token); await until(() => m.view); expect(m.msgs[0]).toMatchObject({ you: { role: 'auctioneer', team: null }, room: { mode: 'single', desk: { name: 'Meera', online: true, on: true } } })
+  await until(() => h.msgs.some(x => x.t === 'desk' && x.online && x.name === 'Meera')); const ask = m.ask({ t: 'intent', i: { t: 'pause' } }); await until(() => h.msgs.some(x => x.t === 'desk-act')); const q = h.msgs.find(x => x.t === 'desk-act')!; expect(q.i).toEqual({ t: 'pause' }); h.send({ t: 'desk-ack', n: q.n, ok: false, error: 'Sure?', confirm: true }); expect(await ask).toMatchObject({ ok: false, error: 'Sure?', confirm: true })
+  const n = h.msgs.filter(x => x.t === 'desk-act').length; expect((await v.ask({ t: 'intent', i: { t: 'pause' } })).error).toMatch(/not take part/); h.send({ t: 'desk', key, on: false }); await until(() => m.msgs.some(x => x.t === 'room' && !x.room.desk.on)); expect((await m.ask({ t: 'intent', i: { t: 'pause' } })).error).toMatch(/switched off/); expect(h.msgs.filter(x => x.t === 'desk-act').length).toBe(n); expect(JSON.stringify(v.msgs)).not.toContain(key)
+  h.send({ t: 'desk', key: 'zzzzzzzzzzzzzzzzzzzzzzzz', on: true }); await until(() => m.closed === 4003); const old = new C(j.token); await until(() => old.closed === 4003)
+})
+it('room: takes 11 people, the host makes one the auctioneer from the people list, and can change their mind', async () => {
+  await boot(); const { code, host } = await room({ wisher: false }), seats: { c: C; id: string }[] = [], teams = ['MI', 'RCB', 'KKR', 'SRH', 'RR', 'DC', 'PBKS', 'GT', 'LSG'], info = () => host.msgs.findLast(x => x.t === 'room')!.room, who = (id: string) => info().people.find((p: { id: string }) => p.id === id)!
+  for (let i = 0; i < 10; i++) { const j = await post(`/api/rooms/${code}/join`, { name: 'P' + i }), c = new C(j.token); await until(() => c.view); seats.push({ c, id: c.msgs.find(x => x.t === 'init')!.you.id }) }
+  await until(() => info().people.length === 11); expect(info().max).toBe(11); expect((await post(`/api/rooms/${code}/join`, { name: 'Late' })).error).toMatch(/full.*11 people/); expect((await post(`/api/rooms/${code}/join`, { name: 'Fan', spectator: true })).status).toBe(200)
+  for (const [i, t] of teams.entries()) expect((await host.ask({ t: 'assign', person: seats[i]!.id, team: t })).ok).toBe(true)
+  const last = seats[9]!, act = (c: C, i: object) => c.ask({ t: 'intent', i: { nav: host.view!.core.nav, ...i } }); expect((await act(last.c, { t: 'start' })).ok).toBe(false)
+  const old = await host.ask({ t: 'desk', do: 'link' }); expect((await seats[0]!.c.ask({ t: 'auctioneer', person: last.id })).error).toMatch(/Only the host/); expect((await host.ask({ t: 'auctioneer', person: last.id })).ok).toBe(true)
+  await until(() => last.c.msgs.findLast(x => x.t === 'room')!.you.role === 'auctioneer'); expect(info().desk).toEqual({ name: 'P9', online: true, on: true }); expect((await post(`/api/desk/${code}`, { invite: link(old.url), name: 'x' })).status).toBe(403)
+  expect((await act(last.c, { t: 'start' })).ok).toBe(true); await until(() => host.view!.lot); expect((await act(last.c, { t: 'bid', lot: 1, price: host.view!.core.next })).error).toMatch(/cannot bid/); expect((await last.c.ask({ t: 'claim', team: 'MI' })).error).toMatch(/cannot take/)
+  // Somebody else takes over, even with a franchise: the franchise goes back to the AI, and the first one is a player again
+  expect((await host.ask({ t: 'auctioneer', person: seats[0]!.id })).ok).toBe(true); await until(() => who(seats[0]!.id).role === 'auctioneer'); expect(who(seats[0]!.id).team).toBeNull(); expect(who(last.id)).toMatchObject({ role: 'player', team: null }); expect(host.view!.teams.MI.controller).toBe('ai'); expect((await act(last.c, { t: 'pause' })).ok).toBe(false); expect((await act(seats[0]!.c, { t: 'pause' })).ok).toBe(true)
+  // Given a franchise again, they lose the controls
+  expect((await host.ask({ t: 'assign', person: seats[0]!.id, team: 'MI' })).ok).toBe(true); expect((await act(seats[0]!.c, { t: 'resume' })).ok).toBe(false); await until(() => info().desk?.name === ''); expect(who(seats[0]!.id)).toMatchObject({ role: 'player', team: 'MI' })
+  const me = info().people.find((p: { role: string }) => p.role === 'host')!; expect((await host.ask({ t: 'auctioneer', person: me.id })).error).toMatch(/already have/); expect((await act(host, { t: 'resume' })).ok).toBe(true)
+})
+it('room: has no limit of 11 when franchises can be shared', async () => {
+  await boot(); const { code } = await room({ allowDuplicate: true }); for (let i = 0; i < 13; i++) expect((await post(`/api/rooms/${code}/join`, { name: 'P' + i })).status).toBe(200)
+})
+it('single player: the auctioneer code leads to the same seat as the link, and guessing is held back', async () => {
+  await boot(); const key = 'abcdefghjkmnpqrstuvwxyz234', s = await post('/api/share', {}), h = new C(s.token), a = Auction.create(poolDef(null), { mode: 'single', wisher: false, pool: 'official', seconds: 30, speed: 1, seed: 5, allowDuplicate: false }, {}); await until(() => h.msgs.some(m => m.t === 'viewers')); h.send({ t: 'desk', key, pin: 'ABCD2345', on: true }); h.send({ t: 'full', view: makeView(a) }); const v = new C(link(s.url)); await until(() => v.view)
+  const r = await post('/api/desk-code', { pin: 'ABCD2345' }); expect(r).toMatchObject({ status: 200, code: s.code, key }); expect((await post(`/api/desk/${s.code}`, { invite: (r as unknown as { key: string }).key, name: 'Meera' })).status).toBe(200); expect(JSON.stringify(v.msgs)).not.toContain('ABCD2345')
+  expect((await post('/api/desk-code', { pin: 'ABCD2346' })).status).toBe(404); expect((await post('/api/desk-code', { pin: s.code })).status).toBe(404); expect((await post('/api/desk-code', { pin: { a: 1 } })).status).toBe(404)
+  h.send({ t: 'desk', key: 'zzzzzzzzzzzzzzzzzzzzzzzz', pin: 'WXYZ6789', on: true }); let old = 0; await until(async () => 1); for (let i = 0; i < 3; i++) { await new Promise(f => setTimeout(f, 60)); old = (await post('/api/desk-code', { pin: 'ABCD2345' })).status } expect(old).toBe(404); expect((await post('/api/desk-code', { pin: 'WXYZ6789' })).status).toBe(200)
+  let last = 0; for (let i = 0; i < 14; i++) last = (await post('/api/desk-code', { pin: 'QQQQQQQ' + (2 + (i % 8)) })).status; expect(last).toBe(429)
 })

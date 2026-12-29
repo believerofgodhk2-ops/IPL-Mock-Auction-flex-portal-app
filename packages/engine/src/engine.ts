@@ -2,12 +2,15 @@ import { briefing, decide, makeScout, needs, openPlans, targets, topGaps, type S
 import { cannotAfford, closingAt, hash01, money, nextRandom, requiredBid, breath } from './rules.ts'
 import { huddle, huddleText, spendCap, stance, temper, think, type Stance } from './table.ts'
 import { closingOf } from './closing.ts'
+import { PASSAGES, welcomeOk } from './welcome.ts'
 import { ROLE_NAMES, TEAM_IDS, type Mark, type Actor, type AuctionState, type Config, type Controller, type Franchise, type Intent, type LogKind, type Outcome, type PlayerInfo, type Result, type RoleCode, type TeamId } from './types.ts'
 
 /** The shortest a result stays up. The auctioneer holds it longer when the call takes longer (caller.ts). */
 const RESULT_PAUSE = 6800
 /** The auctioneer introduces each player before bidding opens. Recordings are made to fit inside this. */
 export const INTRO = 4800
+/** Time for one passage of the welcome. The auctioneer sets the exact time from the recording as she speaks it. */
+const PASSAGE = 7500
 /** Extra time before the introduction for each thing the auctioneer says about the set. Every recording fits (a test measures them). */
 export const LEAD = { final: 3400, set: 2700 }
 export const introTime = (m?: Mark) => INTRO + (m?.final ? LEAD.final : 0) + (m?.first || m?.last ? LEAD.set : 0)
@@ -21,6 +24,7 @@ const no = (error: string): Outcome => ({ ok: false, error })
 const ask = (error: string): Outcome => ({ ok: false, error, confirm: true })
 const OK: Outcome = { ok: true }
 const HOST_ONLY = 'Only the host can do that.'
+const by = (a: Actor) => `${a.auctioneer ? 'Auctioneer' : 'Host'} (${a.name})`
 
 export interface PoolDef { players: PlayerInfo[]; sets: string[]; teams: Record<TeamId, Franchise> }
 
@@ -75,14 +79,14 @@ export class Auction {
   }
   pauseFor(reason: string) {
     const s = this.s
-    if (s.paused || (s.phase !== 'open' && s.phase !== 'result')) return
+    if (s.paused || (s.phase !== 'open' && s.phase !== 'result' && s.phase !== 'welcome')) return
     s.paused = true; s.pauseReason = reason; this.log('info', reason); this.audit('Auction', 'Paused', reason)
   }
 
   // ---- records ----
   private log(kind: LogKind, text: string, team?: TeamId, lot?: number) { this.s.log.push({ n: ++this.s.logN, kind, text, wall: this.wall(), ...(team && { team }), ...(lot && { lot }) }); if (this.s.log.length > 4000) this.s.log.splice(0, 500) }
   audit(actor: string, action: string, detail = '') { this.s.audit.push({ n: this.s.audit.length + 1, wall: this.wall(), actor, action, detail }) }
-  private host(a: Actor, action: string, detail = '') { this.audit(`Host (${a.name})`, action, detail); this.log('host', detail ? `${action}: ${detail}` : action) }
+  private host(a: Actor, action: string, detail = '') { this.audit(by(a), action, detail); this.log('host', (a.auctioneer ? `${by(a)}. ` : '') + (detail ? `${action}: ${detail}` : action)) }
 
   // ---- clock ----
   /** Move auction time forward. Steps are capped so a slow tick cannot let an AI bid after zero. */
@@ -90,13 +94,15 @@ export class Auction {
     let left = ms
     while (left > 0) {
       const { phase, paused } = this.s
-      if (paused || (phase !== 'open' && phase !== 'result')) return
+      if (paused || (phase !== 'open' && phase !== 'result' && phase !== 'welcome')) return
       const dt = Math.min(left, 50)
+      if (phase === 'welcome') { left -= dt; this.tickWelcome(dt); continue } // the auction's own clock has not started, so a replay is the same with or without it
       left -= dt; this.s.clock += dt
       if (phase === 'open') this.tickLot(dt)
       else if ((this.s.resultLeft -= dt) <= 0) this.openNext()
     }
   }
+  private tickWelcome(dt: number) { const w = this.s.welcome; if (w && (w.left -= dt) > 0) return; if (w && w.part < PASSAGES - 1) { w.part++; w.left = PASSAGE } else this.openNext() }
   private tickLot(dt: number) {
     const l = this.s.lot!
     if (l.intro) { l.intro = Math.max(0, l.intro - dt); if (!l.intro) this.log('info', `Bidding is open on ${this.info(l.pid).name}`); return }
@@ -205,7 +211,7 @@ export class Auction {
   // ---- lots ----
   private openLot(pid: string, round: 'main' | 'accel', fresh = false, mark?: Mark) {
     const s = this.s, p = this.info(pid), total = s.config.seconds * 1000
-    s.phase = 'open'; s.nav++; s.last = null; s.resultLeft = 0
+    s.phase = 'open'; s.nav++; s.last = null; s.resultLeft = 0; delete s.welcome
     const ps = s.players[pid]!, kept = !fresh && ps.passed?.round === round ? ps.passed.teams : []
     ps.status = 'live'; delete ps.passed
     s.lot = { no: ++s.lotNo, pid, round, set: p.set, price: p.base, leader: null, bids: [], remaining: total, total, passed: [...kept], intro: introTime(mark), ...(mark && { mark }) }
@@ -320,6 +326,7 @@ export class Auction {
   // ---- intents ----
   /** Every request, local or remote, goes through here with an authenticated actor. */
   act(a: Actor, i: Intent): Outcome {
+    if (a.auctioneer && (i.t === 'bid' || i.t === 'pass' || i.t === 'nominate' || i.t === 'unnominate')) return no('The auctioneer runs the auction and cannot bid or act for a franchise.')
     if (i.t === 'bid') return this.bid(a, i.lot, i.price)
     if (i.t === 'pass') return this.pass(a, i.lot)
     if (i.t === 'nominate' || i.t === 'unnominate') return this.nominate(a, i.pid, i.t === 'nominate')
@@ -331,11 +338,16 @@ export class Auction {
       case 'start':
         if (s.phase !== 'lobby') return no('The auction has already started.')
         if (!Object.values(s.teams).some(t => t.controller !== 'none')) return no('At least one franchise must be able to bid.')
-        s.startedWall = this.wall(); this.host(a, 'Auction started'); this.openNext(); return OK
+        s.startedWall = this.wall(); this.host(a, 'Auction started')
+        if (welcomeOk(i.welcome)) { s.phase = 'welcome'; s.nav++; s.welcome = { picks: [...i.welcome], part: 0, left: PASSAGE } } else this.openNext()
+        return OK
+      case 'skipWelcome':
+        if (s.phase !== 'welcome') return no('The welcome has finished.')
+        this.host(a, 'Welcome skipped'); s.paused = false; s.pauseReason = ''; this.openNext(); return OK
       case 'pause':
-        if (!live) return no('There is nothing to pause.')
+        if (!live && s.phase !== 'welcome') return no('There is nothing to pause.')
         if (s.paused) return no('Already paused.')
-        s.paused = true; s.pauseReason = 'Paused by the host'; this.host(a, 'Paused'); return OK
+        s.paused = true; s.pauseReason = a.auctioneer ? 'Paused by the auctioneer' : 'Paused by the host'; this.host(a, 'Paused'); return OK
       case 'resume':
         if (!s.paused) return no('The auction is already running.')
         s.paused = false; s.pauseReason = ''; this.host(a, 'Resumed'); return OK
@@ -344,7 +356,7 @@ export class Auction {
         if (![1, 4, 15].includes(i.speed)) return no('Unknown speed.')
         s.config.speed = i.speed; return OK
       case 'seconds':
-        if (![30, 15, 10, 5].includes(i.seconds)) return no('Choose 30, 15, 10 or 5 seconds.')
+        if (![30, 20, 15, 10, 5].includes(i.seconds)) return no('Choose 30, 20, 15, 10 or 5 seconds.')
         s.config.seconds = i.seconds; this.host(a, 'Countdown', `${i.seconds} seconds from the next bid or lot`); return OK
       case 'purse': case 'purseAll': {
         if (!Number.isInteger(i.lakh) || i.lakh < 0 || i.lakh > 100_000) return no('Enter a purse between ₹0 and ₹1000 Cr.')
@@ -356,7 +368,7 @@ export class Auction {
       case 'hammer':
         if (s.phase !== 'open') return no('There is no open lot.')
         if (!s.lot!.leader) return no('No bids yet. Use Unsold to close this lot.')
-        this.audit(`Host (${a.name})`, 'Hammer', this.info(s.lot!.pid).name); s.paused = false
+        this.audit(by(a), 'Hammer', this.info(s.lot!.pid).name); s.paused = false
         this.resolve('SOLD', s.lot!.leader, s.lot!.price, null); return OK
       case 'sold': {
         if (s.phase !== 'open') return no('There is no open lot.')

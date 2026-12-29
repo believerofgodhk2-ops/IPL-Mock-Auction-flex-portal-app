@@ -1,4 +1,4 @@
-import { TEAM_IDS, type Intent, type TeamId } from '@auction/engine'
+import { TEAM_IDS, welcomeOk, type Intent, type TeamId } from '@auction/engine'
 import type { ClientMsg } from './protocol.ts'
 
 type O = Record<string, unknown>
@@ -15,7 +15,7 @@ const NAV: Record<string, (o: O) => boolean> = {
   selectSet: o => setCode(o.set), selectPlayer: o => id(o.pid),
 }
 const FREE: Record<string, (o: O) => boolean> = {
-  bid: o => int(o.lot, 1) && int(o.price, 1, 100_000), pass: o => int(o.lot, 1), start: () => true, pause: () => true, resume: () => true, quit: () => true,
+  bid: o => int(o.lot, 1) && int(o.price, 1, 100_000), pass: o => int(o.lot, 1), start: o => o.welcome === undefined || welcomeOk(o.welcome), skipWelcome: () => true, pause: () => true, resume: () => true, quit: () => true,
   nominate: o => id(o.pid), unnominate: o => id(o.pid), accept: o => id(o.pid), reject: o => id(o.pid),
   accelAdd: o => ids(o.pids), accelRemove: o => id(o.pid), accelOrder: o => ids(o.list), accelSave: () => true, finalise: () => true, reopen: () => true, accelStart: () => true,
   purse: o => isTeam(o.team) && int(o.lakh, 0, 100_000), purseAll: o => int(o.lakh, 0, 100_000), speed: o => int(o.speed, 1, 15), seconds: o => int(o.seconds, 5, 30),
@@ -41,6 +41,8 @@ export function parseMessage(raw: string): ClientMsg | null {
     case 'remove': return id(o.person) ? (o as ClientMsg) : null
     case 'invite': return isTeam(o.team) && flag(o.renew) ? (o as ClientMsg) : null
     case 'viewer': return flag(o.renew) ? (o as ClientMsg) : null
+    case 'auctioneer': return id(o.person) ? (o as ClientMsg) : null
+    case 'desk': return ['link', 'renew', 'on', 'off'].includes(o.do as string) ? (o as ClientMsg) : null
     case 'records': return o as ClientMsg
     default: return null
   }
