@@ -195,3 +195,9 @@ The highest bid, amount and team name are pure white for every team, during bidd
 ## Emblem and app icons
 
 `scripts/logo.mjs` draws the auction emblem (crowned shield, laurels, gavel, ball and 2027 ribbon) and writes it into `index.html` as the `mark` symbol. `scripts/icons.mjs` turns the same drawing into every app icon and splash screen for the web, desktop, Android and iOS. After a change to the drawing, run `node scripts/logo.mjs && node scripts/icons.mjs`. It is an original design and uses no official logo.
+
+## Invite links and the Android app
+
+`readDesk` in `lib/links.ts` reads what is pasted under Join as auctioneer: the code, the link, or a message with the link in it. Any other link gets a sentence saying what it is.
+
+Room, viewer and auctioneer links open the installed Android app. An app installed from Chrome takes every link inside the manifest's `scope`. The packaged app takes them through the intent filter in `AndroidManifest.xml`, and `MainActivity` opens the same path inside the app. For that the server publishes `/.well-known/assetlinks.json` once `ANDROID_CERT_SHA256` is set. The Claude version's links are claude.ai addresses, so they cannot open the app.

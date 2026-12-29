@@ -60,7 +60,7 @@ jobs:
           echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - run: npm ci && npm run sync && cd android && chmod +x gradlew && ./gradlew assembleDebug assembleRelease bundleRelease
         working-directory: apps/mobile
-        env: { ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", ANDROID_KEY_ALIAS: "${{ secrets.ANDROID_KEY_ALIAS }}", ANDROID_KEY_PASSWORD: "${{ secrets.ANDROID_KEY_PASSWORD }}" }
+        env: { VITE_SERVER_URL: "${{ vars.SERVER_URL }}", ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", ANDROID_KEY_ALIAS: "${{ secrets.ANDROID_KEY_ALIAS }}", ANDROID_KEY_PASSWORD: "${{ secrets.ANDROID_KEY_PASSWORD }}" }
       - uses: actions/upload-artifact@v4
         with: { name: android, path: "apps/mobile/android/app/build/outputs/**/*.[aA][pPaA][kKbB]" }
   ios: # Unsigned simulator build proves the project compiles. The .ipa needs your Apple certificate; see docs/NATIVE.md.
