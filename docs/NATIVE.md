@@ -30,6 +30,15 @@ keytool -genkey -v -keystore release.jks -alias auction -keyalg RSA -keysize 204
 
 Set `ANDROID_KEYSTORE` (full path), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` before the release build. CI also needs the key as the secret `ANDROID_KEYSTORE_BASE64`. Raise `versionCode` in `android/app/build.gradle` for each release, then upload the AAB in Play Console.
 
+### Links that open the app
+
+Tapping a `/room/`, `/watch/` or `/auctioneer/` link opens the installed app instead of the browser. Without the app, the link opens in the browser. Two things have to match:
+
+1. Set `VITE_SERVER_URL` for the Android build as well as the web build. The app only takes links to that address.
+2. Start the server with `ANDROID_CERT_SHA256` set to the fingerprint of your signing key. The server then publishes `/.well-known/assetlinks.json`, which Android checks when the app is installed. Read the fingerprint with `keytool -list -v -keystore release.jks -alias auction`. If Google Play signs the app, use the fingerprint shown in Play Console. Separate several with commas.
+
+Check it on a phone with `adb shell pm get-app-links com.mockauction.app`. The address should say `verified`.
+
 If you already published an app with another ID, change `appId` in `capacitor.config.json` and `applicationId` in `build.gradle` to match before building.
 
 To offer the signed app on the website, save it as `downloads/IPL-2027-Mock-Auction.apk`. The install page then shows the download button.

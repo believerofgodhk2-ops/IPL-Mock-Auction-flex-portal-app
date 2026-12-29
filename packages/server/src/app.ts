@@ -13,7 +13,7 @@ import { Store, type SavedPerson } from './store.ts'
 import { roomCode, shortId, Tokens } from './tokens.ts'
 import { isTeam, parseMessage } from './validate.ts'
 
-export interface Options { port: number; publicUrl: string; dbPath: string; webDir?: string; secret?: string; hostPasscode?: string; origins?: string[]; trustProxy?: boolean; photoUrl?: string; ttlDays?: number; /** Live connections for viewers across all auctions. Anyone beyond this gets the cached feed instead, so nobody is turned away. */ liveViewers?: number }
+export interface Options { port: number; publicUrl: string; dbPath: string; webDir?: string; secret?: string; hostPasscode?: string; origins?: string[]; trustProxy?: boolean; photoUrl?: string; /** SHA-256 fingerprints of the keys the Android app is signed with. */ androidCerts?: string[]; androidApp?: string; ttlDays?: number; /** Live connections for viewers across all auctions. Anyone beyond this gets the cached feed instead, so nobody is turned away. */ liveViewers?: number }
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.csv': 'text/csv; charset=utf-8', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.apk': 'application/vnd.android.package-archive' }
 
 class Bucket {
@@ -167,6 +167,10 @@ export async function startServer(o: Options) {
     createReadStream(f).pipe(s)
   }
 
+  // Android asks for this file before it lets the installed app open this site's links.
+  const certs = (o.androidCerts ?? []).map(x => x.trim().toUpperCase()).filter(x => { const ok = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(x); if (!ok) console.warn('An ANDROID_CERT_SHA256 value was ignored. It must be 32 pairs separated by colons.'); return ok })
+  const links = JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: o.androidApp || 'com.mockauction.app', sha256_cert_fingerprints: certs } }])
+
   const http = createServer((q, s) => {
     const origin = q.headers.origin, path = (q.url ?? '/').split('?')[0]!
     s.setHeader('x-content-type-options', 'nosniff'); s.setHeader('referrer-policy', 'no-referrer'); s.setHeader('x-frame-options', 'DENY')
@@ -179,6 +183,7 @@ export async function startServer(o: Options) {
       return
     }
     if (q.method !== 'GET' && q.method !== 'HEAD') { s.writeHead(405).end(); return }
+    if (path === '/.well-known/assetlinks.json') { if (!certs.length) return json(s, 404, { error: 'No Android app is linked to this site.' }); s.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' }); return void s.end(q.method === 'HEAD' ? undefined : links) }
     try { files(q, s, path) } catch { s.writeHead(400).end() }
   })
 

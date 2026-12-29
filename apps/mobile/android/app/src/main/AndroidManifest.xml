@@ -22,6 +22,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Room, viewer and auctioneer links open the app. The site confirms it with /.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="@string/link_host" />
+                <data android:pathPrefix="/room/" />
+                <data android:pathPrefix="/watch/" />
+                <data android:pathPrefix="/auctioneer/" />
+            </intent-filter>
+
         </activity>
 
         <provider
