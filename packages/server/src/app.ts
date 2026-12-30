@@ -14,7 +14,7 @@ import { roomCode, shortId, Tokens } from './tokens.ts'
 import { isTeam, parseMessage } from './validate.ts'
 
 export interface Options { port: number; publicUrl: string; dbPath: string; webDir?: string; secret?: string; hostPasscode?: string; origins?: string[]; trustProxy?: boolean; photoUrl?: string; /** SHA-256 fingerprints of the keys the Android app is signed with. */ androidCerts?: string[]; androidApp?: string; ttlDays?: number; /** Live connections for viewers across all auctions. Anyone beyond this gets the cached feed instead, so nobody is turned away. */ liveViewers?: number }
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.csv': 'text/csv; charset=utf-8', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' }
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.csv': 'text/csv; charset=utf-8', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' }
 
 class Bucket {
   private m = new Map<string, { n: number; t: number }>()

@@ -190,7 +190,7 @@ The highest bid, amount and team name are pure white for every team, during bidd
 
 ## Sold and unsold
 
-`ui/finale.tsx` draws the stage around a result (fireworks and streamers, or dust, ash and embers) on one canvas behind the words. `finale.css`, loaded last, has the lights and the movement. The same hammer comes down for both: at 0.3 seconds for SOLD, and at 0.5 for UNSOLD, once the lights are down and just before the word falls. `HIT`, `FALL` and `--hit` hold these moments, and `sound.ts` uses the same ones. Neither file changes the logo, fonts, names or banner. People who ask for reduced motion get the still picture.
+`ui/finale.tsx` draws the stage around a result (fireworks and streamers, or dust, ash and embers) on one canvas behind the words. `finale.css`, loaded last, has the lights and the movement. The same hammer comes down for both: at 0.44 seconds for SOLD and 0.5 for UNSOLD. The tick or cross comes out of the blow, and the word follows it. `HIT`, `FALL` and `--hit` hold these moments, and `sound.ts` uses the same ones. Neither file changes the logo, fonts, names or banner. People who ask for reduced motion get the still picture.
 
 ## Emblem and app icons
 
@@ -200,4 +200,18 @@ The highest bid, amount and team name are pure white for every team, during bidd
 
 `readDesk` in `lib/links.ts` reads what is pasted under Join as auctioneer: the code, the link, or a message with the link in it. Any other link gets a sentence saying what it is.
 
-Room, viewer and auctioneer links open the installed Android app. An app installed from Chrome takes every link inside the manifest's `scope`. The packaged app takes them through the intent filter in `AndroidManifest.xml`, and `MainActivity` opens the same path inside the app. For that the server publishes `/.well-known/assetlinks.json` once `ANDROID_CERT_SHA256` is set. The Claude version's links are claude.ai addresses, so they cannot open the app.
+Every link to the portal opens the installed Android app, the home page included. An app installed from Chrome takes every link inside the manifest's `scope`. The packaged app takes them through the intent filter in `AndroidManifest.xml`, and `MainActivity` opens the same path inside the app. For that the server publishes `/.well-known/assetlinks.json` with the published app's key, or the one in `ANDROID_CERT_SHA256`. The Claude version's links are claude.ai addresses, so they cannot open the app.
+
+## Sound before the auction, and buttons
+
+`lib/music.ts` plays five tracks of about two minutes, in a new order each visit, on every page before an auction. It fades out when the auction itself starts and carries on afterwards. The tracks are written and rendered by `scripts/music/compose.py`, so they belong to this project; run it to change them. `lib/taps.ts` computes the button sounds (a knock, the gavel, a chip, bat on ball) and picks one from the kind of control pressed. Each has its own switch in the top bar (`ui/sounds.tsx`), and button sounds can also be switched in the menu during an auction. "Enter without sound" turns both off for that visit.
+
+## The artwork
+
+The emblem, trophy, bat, ball, stumps, hammer, floodlights, stadium and ground share the look of the auction logo: a dark brown outline, gold sheen, soft shade and white glints. They are drawn in code in `scripts/art/kit.py` and `scenes.py`. `shoot.mjs` turns the drawings into pictures, and `place.py` writes `public/art/*.webp` and one `<symbol>` for each in `index.html`. The trophy, stickers and patterns are our own designs, with no brand or maker's name. `ground_m` is the footer picture for narrow screens. In the single-file version each picture is folded in once.
+
+    python3 scripts/art/scenes.py /tmp/art && node scripts/art/shoot.mjs /tmp/art && python3 scripts/art/place.py /tmp/art
+
+## The strike
+
+`Tick` in `screens/stage.tsx` holds the block, the hammer and the mark together. `Finale` measures the card and sets the hammer's size and the way from the mark's place to the middle, so the hammer is never cut off and the tick or cross always springs from the blow.

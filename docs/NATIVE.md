@@ -28,10 +28,13 @@ Set `ANDROID_KEYSTORE` (full path), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_AL
 
 ### Links that open the app
 
-Tapping a `/room/`, `/watch/` or `/auctioneer/` link opens the installed app instead of the browser. Without the app, the link opens in the browser. Two things have to match:
+Tapping any link to the portal opens the installed app instead of the browser, the home page included. If the app is already open, the home page link only brings it forward, so an auction is not interrupted. Without the app, the link opens in the browser. Links to `/install` and `/download/` go on to the browser, because that is where the app is updated. Three things have to match:
 
-1. Set `VITE_SERVER_URL` for the Android build as well as the web build. The app only takes links to that address.
-2. Start the server with `ANDROID_CERT_SHA256` set to the fingerprint of your signing key. The server then publishes `/.well-known/assetlinks.json`, which Android checks when the app is installed. Read the fingerprint with `keytool -list -v -keystore release.jks -alias auction`. If Google Play signs the app, use the fingerprint shown in Play Console. Separate several with commas.
+1. **The app file has this feature.** Version 3.1.0 of 27 December 2026 does not. Build a new release from this code, raise `versionCode` above 8, sign it with the same key, and replace the file the website offers. People then install it over the old one.
+2. **The address.** Set `VITE_SERVER_URL` for the Android build as well as the web build. The app only takes links to that address.
+3. **The key.** The server publishes `/.well-known/assetlinks.json`, which Android checks when the app is installed. It already names the key of the published app, `D6:1C:52:B8…58:1F`. For another key, set `ANDROID_CERT_SHA256` on the server. Read a fingerprint with `keytool -list -v -keystore release.jks -alias auction`. If Google Play signs the app, use the one in Play Console. Separate several with commas.
+
+The copy that Chrome installs (Add to Home screen) cannot be confirmed this way, so newer Android versions may open the browser first. Open supported links in its App info settings turns that off. The app file is the sure way.
 
 Check it on a phone with `adb shell pm get-app-links com.mockauction.app`. The address should say `verified`.
 

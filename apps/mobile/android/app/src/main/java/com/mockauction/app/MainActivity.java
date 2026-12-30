@@ -1,5 +1,6 @@
 package com.mockauction.app;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -26,7 +27,16 @@ public class MainActivity extends BridgeActivity {
         Uri link = intent.getData();
         if (link == null || !"https".equals(link.getScheme()) || !getString(R.string.link_host).equalsIgnoreCase(link.getHost())) return;
         String path = link.getEncodedPath(), query = link.getEncodedQuery();
-        if (path == null || !path.matches("/(room|watch|auctioneer)/[A-Za-z0-9]{6}/?")) return;
+        // The page and the file for installing or updating the app are the only ones that need the browser.
+        if (path != null && path.matches("/(install|download)(/.*)?")) {
+            try {
+                startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER).setData(link));
+            } catch (ActivityNotFoundException noBrowser) { /* the app is open instead */ }
+            return;
+        }
+        // The home page's link brings an open app forward as it is, so it never interrupts an auction. Anything that is not a page opens the home page.
+        boolean page = path != null && path.matches("/(room|watch|auctioneer)/[A-Za-z0-9]{6}/?|/new/(single|host)/?");
+        if (!page) return;
         bridge.getWebView().loadUrl("https://localhost" + path + (query == null ? "" : "?" + query));
     }
 }

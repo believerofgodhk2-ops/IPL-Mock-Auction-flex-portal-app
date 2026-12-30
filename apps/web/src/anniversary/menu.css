@@ -79,3 +79,6 @@ section.brief .cols>div{min-width:0}section.brief :is(h2,h3,p,li){overflow-wrap:
 /* Phones: a person's name and state take a full line, with the choice and Remove beneath. */
 @media(max-width:560px){.people li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}.people li .grow{grid-column:2/-1}.people li>label{grid-column:2}.people li>label select{width:100%}}
 .desk-code{display:grid;gap:8px;width:100%;padding:14px 16px;border-radius:12px;background:#0b1548;box-sizing:border-box}.desk-code p{margin:0}
+
+/* The crowd behind the banner's words is held back, so the words stay easy to read. */
+@media(max-width:820px){.hero::before{background:linear-gradient(180deg,#060b26f0 0,#060b26e0 52%,#060b2600 72%)}}

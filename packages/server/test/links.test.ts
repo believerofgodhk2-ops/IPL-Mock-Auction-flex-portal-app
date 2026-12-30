@@ -20,8 +20,8 @@ describe('links that open the Android app', () => {
   const ask = async (androidCerts?: string[]) => { srv = await startServer({ port: 0, publicUrl: 'https://auction.example.com', dbPath: ':memory:', androidCerts }); return fetch(`http://localhost:${srv.port}/.well-known/assetlinks.json`, { redirect: 'error' }) }
   it('names the app and its key', async () => { const c = Array(32).fill('ab').join(':'), r = await ask([c, 'nonsense']); expect(r.status).toBe(200); expect(r.headers.get('content-type')).toBe('application/json'); expect(await r.json()).toEqual([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'com.mockauction.app', sha256_cert_fingerprints: [c.toUpperCase()] } }]) })
   it('says nothing without a key', async () => expect((await ask()).status).toBe(404))
-  it('covers every kind of invite link in both kinds of app', () => {
+  it('covers every page, the home page included, in both kinds of app', () => {
     const x = readFileSync(new URL('apps/mobile/android/app/src/main/AndroidManifest.xml', root), 'utf8'), m = JSON.parse(readFileSync(new URL('apps/web/public/manifest.webmanifest', root), 'utf8'))
-    for (const p of ['room', 'watch', 'auctioneer']) expect(x).toContain(`android:pathPrefix="/${p}/"`); expect(x).toContain('android:autoVerify="true"'); expect(m.scope).toBe('/'); expect(m.display).toBe('standalone')
+    expect(x).toContain('android:host="@string/link_host"'); expect(x, 'no page of the portal is left to the browser').not.toMatch(/android:path/); expect(x).toContain('android:autoVerify="true"'); expect(m.scope).toBe('/'); expect(m.display).toBe('standalone')
   })
 })

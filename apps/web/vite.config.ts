@@ -9,11 +9,13 @@ const inline = (): Plugin => ({
   generateBundle(_, b) {
     const html = b['index.html']
     if (html?.type !== 'asset') return
-    let h = String(html.source)
+    let h = String(html.source); const pics: Record<string, string> = {}
     for (const [k, f] of Object.entries(b)) {
       if (f.type === 'chunk') { h = h.replace(/<script type="module"[^>]*src="[^"]*"[^>]*><\/script>/, '').replace('</body>', () => `<script type="module">${f.code.replace(/__VITE_PRELOAD__\w*/g, 'void 0').replace(/<\/script/g, '<\\/script')}</script></body>`); delete b[k] }
       else if (k.endsWith('.css')) { h = h.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${f.source}</style>`); delete b[k] }
     }
+    // The 3D pictures travel inside the page too.
+    h = h.replace(/\/art\/(\w+\.webp)/g, (_, f: string) => `data:image/webp;base64,${(pics[f] ??= readFileSync(new URL('./public/art/' + f, import.meta.url)).toString('base64'))}`)
     html.source = h.replace(/<link rel="(manifest|icon|apple-touch-icon|modulepreload)"[^>]*>\n?/g, '').replace('</title>', () => `</title>\n<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${readFileSync(new URL('./public/icons/icon.svg', import.meta.url)).toString('base64')}">`).replace('</title>', '</title>\n<meta name="claude:search" content="A playable mock cricket player auction. Pick one of ten franchises, bid against nine computer-run teams with a 30 second countdown, manage purse and squad slots, and review results. Royal indigo cricket-festival backdrop with floodlights, gold patterns and confetti, gold foil lettering, a short animated opening with sound, and an IPL 20th Anniversary header on every screen. Also known as an auction simulator game.">')
   },
 })
@@ -21,7 +23,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), ...(mode === 'single' ? [inline()] : [])],
   // The preview cannot download files, so the PDF library is left out of it.
   resolve: mode === 'single' ? { alias: [{ find: /^jspdf(-autotable)?$/, replacement: fileURLToPath(new URL('./src/lib/no-pdf.ts', import.meta.url)) }] } : {},
-  define: { __VOICE_INDEX__: readFileSync(new URL('./public/commentary/index.json', import.meta.url), 'utf8') },
+  define: { __MUSIC__: readFileSync(new URL('./public/music/index.json', import.meta.url), 'utf8'), __VOICE_INDEX__: readFileSync(new URL('./public/commentary/index.json', import.meta.url), 'utf8') },
   publicDir: mode === 'single' ? false : 'public',
   server: { proxy: { '/api': 'http://localhost:8787', '/ws': { target: 'ws://localhost:8787', ws: true } } },
   build: { target: 'es2022', outDir: mode === 'single' ? 'dist-single' : 'dist', ...(mode === 'single' && { assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false, rollupOptions: { output: { codeSplitting: false } } }) },

@@ -2,25 +2,29 @@ import { useEffect, useRef, useState } from 'react'
 import { money, type OfficialData } from '@auction/engine'
 import { useKept } from '../lib/keep.ts'
 import { Btn, Dialog, roleLabel } from './ui.tsx'
+import { TapsItem, useQuietRoom } from './sounds.tsx'
 
 type Panel = 'players' | 'install' | ''
 /** The menu in the top bar. Its panels open over the page, so looking something up never leaves a running auction. */
-export function Menu({ d, live, go, install }: { d: OfficialData | undefined; live: boolean; go: (p: string) => void; install: (() => void) | null }) {
+export function Menu({ d, live, joining, go, install }: { d: OfficialData | undefined; live: boolean; /** On the page a link opens, before joining. */ joining: boolean; go: (p: string) => void; install: (() => void) | null }) {
   const [open, setOpen] = useState(false), [panel, setPanel] = useKept<Panel>('panel', ''), box = useRef<HTMLElement>(null), btn = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
     const out = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }, esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus() } }
     addEventListener('pointerdown', out); addEventListener('focusin', out); addEventListener('keydown', esc); return () => { removeEventListener('pointerdown', out); removeEventListener('focusin', out); removeEventListener('keydown', esc) }
   }, [open])
+  const room = useQuietRoom()
   const show = (p: Panel) => { setOpen(false); setPanel(p) }, close = () => { setPanel(''); setTimeout(() => btn.current?.focus()) } // once the dialog is gone, or the focus is refused
   const home = (id?: string) => { setOpen(false); go('/'); if (id) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())) }
   return <><nav className="menu" ref={box} aria-label="Main menu">
     <button type="button" ref={btn} className="btn menub" aria-expanded={open} aria-controls="menu-list" onClick={() => setOpen(!open)}><i aria-hidden="true" /><span>Menu</span></button>
     <ul id="menu-list" hidden={!open}>
+      {joining && <li><button type="button" onClick={() => home()}>Home</button></li>}
       {!live && <li><button type="button" onClick={() => home()}>Play</button></li>}
       {!live && <li><button type="button" onClick={() => home('franchises')}>Franchises</button></li>}
       <li><button type="button" disabled={!d} onClick={() => show('players')}>Player list</button></li>
       <li><button type="button" onClick={() => show('install')}>Installation guide</button></li>
+      {room && <TapsItem />}
     </ul></nav>
     {panel === 'install' && <InstallGuide onClose={close} install={install} />}{panel === 'players' && d && <PlayerList d={d} onClose={close} />}</>
 }
@@ -34,8 +38,9 @@ function InstallGuide({ onClose, install }: { onClose: () => void; install: (() 
     {install && <Btn kind="gold" onClick={install}>Install app</Btn>}
     <ul><li><b>Chrome or Edge on a computer:</b> press the install icon in the address bar.</li><li><b>Android:</b> open the portal in Chrome, open the browser menu and choose Install app.</li><li><b>iPhone or iPad:</b> in Safari, tap Share, then Add to Home Screen.</li></ul>
     <p>After the first visit, single player also works offline.</p>
-    <h3>Open invite links in the app on Android</h3>
-    <p>Once the app is installed, tapping a room, viewer or auctioneer link opens the app. Without the app, the same link opens in the browser and you can play there.</p>
+    <h3>Open links in the app on Android</h3>
+    <p>Once the app is installed, tapping any link to the portal opens the app, whether it leads to the home page, a room, the viewer page or the auctioneer page. Without the app, the same link opens in the browser and you can play there.</p>
+    <p>The Android app file is the surest way. A copy added from the browser can open the browser first.</p>
     <p>If a link still opens in the browser, hold the app icon, tap <b>App info</b>, then <b>Open by default</b> (some phones call it Set as default), and turn on <b>Open supported links</b>.</p>
     <h3>Run it for multiplayer</h3>
     <ol><li>Install Node.js 22.13 or newer.</li><li>Unzip <b>IPL-2027-Mock-Auction.zip</b> and open a terminal in its folder.</li><li>Run these three commands, one after another:<pre>{'npm install\nnpm run build\nnpm start'}</pre></li><li>Open <b>http://localhost:8787</b>.</li></ol>
