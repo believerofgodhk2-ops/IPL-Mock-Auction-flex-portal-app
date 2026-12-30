@@ -1,0 +1,12 @@
+/* Music and button-sound switches in the top bar. On small screens they hang just under it, on the right. */
+.sounds{position:absolute;right:166px;top:50%;transform:translateY(-50%);z-index:3;display:flex;gap:8px}
+.top:has(.sounds) .status::after{width:236px}
+.sounds button{display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:50%;cursor:pointer;color:#c3ccf5;border:1.5px solid #6f82d6;background:radial-gradient(circle at 34% 26%,#4560d8 0,#1d2f94 55%,#101c60 100%);box-shadow:inset 0 1px #ffffff50,0 6px 14px -4px #000b;transition:transform .12s}
+.sounds button[aria-pressed=true]{color:#ffe6a6;border-color:#ecbd52;box-shadow:inset 0 1px #ffffff50,0 0 16px #ecbd5266,0 6px 14px -4px #000b}
+.sounds button:hover{filter:brightness(1.15)}.sounds button:active{transform:scale(.92)}
+.sounds svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sounds .cut{stroke:#ff9b94;stroke-width:2.6}
+@media(max-width:900px){.sounds{right:10px;top:calc(100% + 8px);transform:none}.sounds button{width:44px;height:44px}
+  /* Further down the page they would cover the words, so they step aside while the page moves down and return as it moves up. */
+  .sounds{transition:opacity .2s,visibility .2s}.sounds.down:not(:focus-within){opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.sounds button{transition:none}}

@@ -1,8 +1,28 @@
 /* SOLD and UNSOLD. --hit is when the hammer lands and --fall when UNSOLD does (ui/finale.tsx has the same numbers).
    Everything here is stage: light, sparks, dust and movement. Fonts, colours of the words, logos and banners stay as they are. */
-.verdict{--hit:.3s;--fall:.86s;isolation:isolate}.verdict.unsold{--hit:.5s}
-/* The sold screen is already a size container. This gives the hammer the same size and place on UNSOLD. */
-.finale.dark{container-type:size}.finale.dark .strike{margin-top:-34cqmin}
+.verdict{--hit:.44s;--fall:1.26s;isolation:isolate}.verdict.unsold{--hit:.5s}
+
+/* ---- The strike, the same for both. The block waits in the middle of the card, the hammer swings down on it from the hand at the right and rebounds once.
+   The mark springs up out of the blow, large, and then takes its place above the word. ui/finale.tsx measures the card: --w is the hammer's width and --drop the way from the mark's place down to the block. ---- */
+.struck{--w:300px;--pop:2;--drop:0px;position:relative;display:inline-grid;justify-self:center;line-height:0}
+.struck .mark{position:relative;z-index:1}
+.struck>.anvil,.struck>.swing,.struck>.ring{position:absolute;left:50%;top:calc(50% + var(--drop));pointer-events:none}
+.struck .anvil{z-index:0;width:calc(var(--w)*.44);margin:calc(var(--w)*-.084) 0 0 calc(var(--w)*-.22);opacity:0;filter:drop-shadow(0 12px 14px #000a);animation:fx-anvil 1.1s calc(var(--hit) - .42s) linear}
+@keyframes fx-anvil{0%{opacity:0;transform:translateY(14%) scale(.86)}16%{opacity:1;transform:none}38.2%{opacity:1;transform:none}41%{opacity:1;transform:translateY(5%) scale(1.03,.94)}49%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(8%) scale(1.04,.92)}}
+.struck .swing{z-index:3;width:var(--w);aspect-ratio:900/520;margin:calc(var(--w)*-.56) 0 0 calc(var(--w)*-.189)}
+.struck .swing svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;opacity:0;transform-origin:91% 50%;animation:fx-swing 1.02s calc(var(--hit) - .44s) linear}
+.struck .strike{filter:drop-shadow(0 12px 14px #000a)}
+@keyframes fx-swing{0%{opacity:0;transform:rotate(30deg);animation-timing-function:cubic-bezier(.2,.7,.4,1)}18%{opacity:1}26%{opacity:1;transform:rotate(52deg);animation-timing-function:cubic-bezier(.7,0,.95,.55)}43%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.1,.7,.4,1)}50%{opacity:1;transform:rotate(7deg);animation-timing-function:cubic-bezier(.6,0,.9,.6)}56%{opacity:1;transform:none}61%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.4,0,.8,.6)}80%,100%{opacity:0;transform:translate(9%,-8%) rotate(30deg)}}
+/* Two fading copies just behind it on the way down: the blur of a fast swing. */
+.struck .swing .ghost{animation-name:fx-ghost;animation-delay:calc(var(--hit) - .415s)}.struck .swing .ghost.two{animation-delay:calc(var(--hit) - .39s)}
+@keyframes fx-ghost{0%,26%{opacity:0;transform:rotate(52deg);animation-timing-function:cubic-bezier(.7,0,.95,.55)}30%{opacity:.3}42%{opacity:.26}43%{opacity:0;transform:none}100%{opacity:0;transform:none}}
+.struck .ring{z-index:2;width:calc(var(--w)*.32);height:calc(var(--w)*.11);margin:calc(var(--w)*-.055) 0 0 calc(var(--w)*-.16);border-radius:50%;opacity:0;border:4px solid #ffe6a0;box-shadow:0 0 20px #ffd977,inset 0 0 14px #ffd97799;animation:fx-ring .5s var(--hit) cubic-bezier(.1,.7,.3,1)}
+.unsold .struck .ring{border-color:#ff9b84;box-shadow:0 0 20px #d8412f,inset 0 0 14px #d8412f80}
+@keyframes fx-ring{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(2.7)}}
+/* The mark lies flat on the block as a seal, flips up to face us, then rises to its place. */
+.verdict .struck .mark{animation:fx-mint .82s calc(var(--hit) + .05s) backwards}
+@keyframes fx-mint{0%{opacity:0;transform:translateY(var(--drop)) scale(var(--pop),.1);animation-timing-function:cubic-bezier(.1,.8,.3,1)}8%{opacity:1;filter:brightness(2.2)}30%{opacity:1;transform:translateY(calc(var(--drop) - var(--w)*.13)) scale(var(--pop));filter:brightness(1.25);animation-timing-function:ease-in-out}60%{transform:translateY(calc(var(--drop) - var(--w)*.12)) scale(calc(var(--pop)*.94));filter:none;animation-timing-function:cubic-bezier(.6,0,.25,1)}100%{transform:none}}
+.verdict .struck .mark *{animation-duration:.16s;animation-delay:calc(var(--hit) + .05s)}.verdict .struck .mark path{animation-duration:.2s;animation-delay:calc(var(--hit) + .24s)}.verdict .struck .mark path+path{animation-delay:calc(var(--hit) + .38s)}
 .verdict-in{position:relative;z-index:2}
 .finale,.finale>*{position:absolute;inset:0;pointer-events:none}.finale{overflow:hidden;z-index:0}
 .finale .bits{width:100%;height:100%}
@@ -13,22 +33,24 @@
 @keyframes fx-thump{0%{transform:none}14%{transform:translateY(9px) scale(1.012)}34%{transform:translateY(-5px)}58%{transform:translateY(3px)}100%{transform:none}}
 .finale .rays{inset:-22% 0 auto!important;margin:auto;width:min(116cqw,900px);height:auto;aspect-ratio:1;max-height:none;background:repeating-conic-gradient(from 0deg,#ffe9a800 0 5deg,#ffe08a57 9deg 12deg,#ffe9a800 16deg 24deg,#ffffff30 28deg 30deg,#fff0 34deg 40deg);-webkit-mask:radial-gradient(closest-side,#0005 0,#000b 36%,#0009 58%,#0000 100%);mask:radial-gradient(closest-side,#0005 0,#000b 36%,#0009 58%,#0000 100%);animation:fx-open .7s var(--hit) cubic-bezier(.1,.8,.2,1) backwards,fx-turn 40s linear infinite;will-change:transform}
 @keyframes fx-open{from{opacity:0;scale:.25}}@keyframes fx-turn{to{transform:rotate(360deg)}}
-.finale .glow{will-change:opacity;background:radial-gradient(circle at 50% 36%,#fff3c0b3 0,#ffd97759 18%,#ffd97700 46%);animation:fx-glow 2.6s var(--hit) ease-in-out infinite alternate backwards}
+.finale .glow{will-change:opacity;background:radial-gradient(circle at var(--hx,50%) var(--hy,36%),#fff3c0b3 0,#ffd97759 18%,#ffd97700 46%);animation:fx-glow 2.6s var(--hit) ease-in-out infinite alternate backwards}
 @keyframes fx-glow{0%{opacity:0}12%{opacity:1}100%{opacity:.26}}
-.finale .wave{inset:auto!important;left:50%!important;top:36%!important;width:200px;height:200px;margin:-100px 0 0 -100px;border:10px solid #ffe6a0;border-radius:50%;opacity:0;animation:fx-wave 1.1s var(--hit) cubic-bezier(.1,.7,.3,1)}
-.finale .wave.b{border-width:5px;border-color:#fff;animation-delay:.42s;animation-duration:1.3s}.finale .wave.c{border-width:3px;animation-delay:.6s;animation-duration:1.5s}
+.finale .wave{inset:auto!important;left:var(--hx,50%)!important;top:var(--hy,36%)!important;width:200px;height:200px;margin:-100px 0 0 -100px;border:10px solid #ffe6a0;border-radius:50%;opacity:0;animation:fx-wave 1.1s var(--hit) cubic-bezier(.1,.7,.3,1)}
+.finale .wave.b{border-width:5px;border-color:#fff;animation-delay:calc(var(--hit) + .12s);animation-duration:1.3s}.finale .wave.c{border-width:3px;animation-delay:calc(var(--hit) + .3s);animation-duration:1.5s}
 @keyframes fx-wave{0%{transform:scale(.15);opacity:1}100%{transform:scale(5.5);opacity:0}}
-.finale .burst{background:radial-gradient(circle at 50% 36%,#fffbe8 0,#ffe08ae6 22%,#ffd97700 70%);opacity:0;animation:fx-burst .6s var(--hit) ease-out}@keyframes fx-burst{0%{opacity:.95}100%{opacity:0}}
-.finale .strike{inset:auto!important;left:50%!important;top:36%!important;width:min(46cqmin,300px);margin:min(-40cqmin,-160px) 0 0 -2cqmin;transform-origin:86% 88%;opacity:0;filter:drop-shadow(0 14px 18px #000a);animation:fx-strike .72s calc(var(--hit) - .3s) cubic-bezier(.6,0,.9,.5)}
-@keyframes fx-strike{0%{opacity:0;transform:rotate(58deg) scale(1.25)}18%{opacity:1;transform:rotate(64deg) scale(1.25)}42%{opacity:1;transform:rotate(-14deg) scale(1.1)}55%{opacity:1;transform:rotate(-4deg) scale(1.1)}100%{opacity:0;transform:rotate(-4deg) scale(1.5)}}
-.verdict.sold .mark{animation:rise .8s .5s cubic-bezier(.2,1.5,.4,1) backwards}.verdict.sold .mark *{animation-delay:.6s}.verdict.sold .mark path{animation-delay:.8s}
-.verdict.sold .stamp{animation:fx-slam .5s calc(var(--hit) - .04s) cubic-bezier(.2,1.25,.35,1) backwards}
+/* Two searchlights sweeping the dark behind the names */
+.finale .sweep{inset:auto auto -6% auto!important;width:34%;height:120%;opacity:0;transform-origin:50% 100%;background:linear-gradient(0deg,#fff6d052,#ffe9a81f 55%,#0000 92%);clip-path:polygon(46% 100%,54% 100%,100% 0,0 0);animation:fx-sweep 5.2s calc(var(--hit) + .6s) ease-in-out infinite alternate both;will-change:transform}
+.finale .sweep.a{left:-8%!important}.finale .sweep.b{right:-8%!important;animation-name:fx-sweepb;animation-duration:6.1s}
+@keyframes fx-sweep{0%{opacity:0;transform:rotate(-6deg)}12%{opacity:1}100%{opacity:.85;transform:rotate(34deg)}}@keyframes fx-sweepb{0%{opacity:0;transform:rotate(6deg)}12%{opacity:1}100%{opacity:.85;transform:rotate(-34deg)}}
+.finale .burst{background:radial-gradient(circle at var(--hx,50%) var(--hy,36%),#fffbe8 0,#ffe08ae6 22%,#ffd97700 70%);opacity:0;animation:fx-burst .6s var(--hit) ease-out}@keyframes fx-burst{0%{opacity:.95}100%{opacity:0}}
+.verdict.sold .stamp{animation:fx-slam .5s calc(var(--hit) + .6s) cubic-bezier(.2,1.25,.35,1) backwards}
 @keyframes fx-slam{0%{transform:scale(3.4);opacity:0;filter:blur(8px)}45%{opacity:1;filter:none}62%{transform:scale(.92)}100%{transform:none}}
-.verdict.sold .v-name{animation:fx-lift .7s .72s cubic-bezier(.15,1.2,.3,1) backwards}
+.verdict .muted{animation:fx-word .4s calc(var(--hit) + 1.2s) backwards}@keyframes fx-word{from{opacity:0}}
+.verdict.sold .v-name{animation:fx-lift .7s calc(var(--hit) + .72s) cubic-bezier(.15,1.2,.3,1) backwards}
 @keyframes fx-lift{from{opacity:0;transform:translateY(46px) scale(.8);letter-spacing:.18em}}
-.verdict.sold .v-to{animation:fx-unroll .7s .92s cubic-bezier(.2,.9,.25,1) backwards}
+.verdict.sold .v-to{animation:fx-unroll .7s calc(var(--hit) + .88s) cubic-bezier(.2,.9,.25,1) backwards}
 @keyframes fx-unroll{from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}
-.v-kit .crest,.v-kit img{animation:fx-crestin .75s 1.25s cubic-bezier(.2,1.6,.35,1) backwards}
+.v-kit .crest,.v-kit img{animation:fx-crestin .75s calc(var(--hit) + 1.2s) cubic-bezier(.2,1.6,.35,1) backwards}
 @keyframes fx-crestin{from{opacity:0;transform:scale(2.1) rotate(-12deg)}}
 .lot.is-sold{box-shadow:0 0 0 2px #0a1244b3,0 0 80px 6px color-mix(in srgb,var(--rim) 60%,#ffd977)}
 
@@ -51,10 +73,9 @@
 .verdict.unsold .stamp{animation:fx-plunge .5s calc(var(--fall) - .34s) cubic-bezier(.7,0,.95,.6) backwards,fx-cool 2.6s calc(var(--fall) + .16s) ease-out backwards}
 @keyframes fx-plunge{0%{transform:translateY(-95cqh) rotate(-13deg) scale(1.3);opacity:0}25%{opacity:1}100%{transform:rotate(-5deg)}}
 @keyframes fx-cool{0%{box-shadow:0 0 60px #ff6a4ad9,inset 0 0 34px #ff6a4a8c}100%{box-shadow:0 0 0 #ff6a4a00,inset 0 0 0 #ff6a4a00}}
-.verdict.unsold .mark{animation:fx-sink 1s calc(var(--fall) + .3s) ease-out backwards}.verdict.unsold .mark *{animation-delay:calc(var(--fall) + .35s);animation-duration:.6s}.verdict.unsold .mark path{animation-delay:calc(var(--fall) + .7s)}
 .verdict.unsold .v-name{animation:fx-sink 1.3s calc(var(--fall) + .45s) ease-out backwards}.verdict.unsold .muted{animation:fx-sink 1.3s calc(var(--fall) + .8s) ease-out backwards}
 @keyframes fx-sink{from{opacity:0;transform:translateY(-20px);filter:blur(6px)}}
 .lot.is-unsold{box-shadow:0 0 0 3px #7e2738,0 0 70px #05060f}
 .is-unsold .lot-main>*,.is-unsold .paddle,.is-unsold .bidbar{transition:filter 1s}.is-unsold .lot-main>*{filter:grayscale(1) brightness(.5)}
 
-@media(prefers-reduced-motion:reduce){.verdict *,.verdict,.lot.is-sold,.verdict-in{animation:none!important}.mark *{stroke-dashoffset:0}.finale .strike,.finale .burst,.finale .wave,.finale .beam{display:none}}
+@media(prefers-reduced-motion:reduce){.verdict *,.verdict,.lot.is-sold,.verdict-in{animation:none!important}.mark *{stroke-dashoffset:0}.struck .swing,.struck .anvil,.struck .ring,.finale .sweep,.finale .burst,.finale .wave,.finale .beam{display:none}}
