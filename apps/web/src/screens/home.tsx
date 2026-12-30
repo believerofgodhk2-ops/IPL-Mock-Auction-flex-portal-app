@@ -15,11 +15,12 @@ export function DataStatus({ d }: { d: OfficialData }) {
   return <details className="data"><summary><b>Data as of {new Date(m.dataAsOf + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</b><span className="tag warn">Verification: {m.status.toLowerCase()}</span></summary>
     <p>{m.statusDetail}</p><ul>{m.caveats.map(c => <li key={c}>{c}</li>)}</ul><p>Withdrawn and removed: {m.withdrawn.join(', ')}.</p><p>Sources: {m.sources.map((s, i) => <span key={s.url}>{i > 0 && ', '}<a href={s.url} target="_blank" rel="noreferrer">{s.label}</a></span>)}</p></details>
 }
-const art = (x: ReactNode) => <svg className="mode-art" viewBox="0 0 360 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="360" height="130" fill="url(#shield)" /><path d="M0 104Q180 78 360 104V130H0z" fill="#12734d" />{x}</svg>
+/** Each mode's picture: the lit stadium, then that mode's own things standing on the grass. */
+const art = (x: ReactNode) => <svg className="mode-art" viewBox="0 0 360 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="360" height="130" fill="url(#night)" /><use href="#lamps" x="6" y="-6" width="50" height="103" /><use href="#lamps" x="304" y="-6" width="50" height="103" /><use href="#stadium" x="-40" y="-90" width="440" height="247.5" />{x}</svg>
 const ART: Record<string, ReactNode> = {
-  single: art(<><use href="#lamps" x="8" y="14" width="52" height="108" /><use href="#lamps" x="300" y="14" width="52" height="108" /><use href="#wicket" x="152" y="10" width="56" height="112" /><use href="#gavel" x="196" y="14" width="96" height="96" /><use href="#ball" x="112" y="88" width="30" height="30" /></>),
-  multi: art(<><use href="#lamps" x="8" y="14" width="52" height="108" /><use href="#lamps" x="300" y="14" width="52" height="108" /><use href="#bat" x="163" y="4" width="34" height="122" transform="rotate(38 180 66)" /><use href="#bat" x="163" y="4" width="34" height="122" transform="rotate(-38 180 66)" /><use href="#ball" x="157" y="78" width="46" height="46" /></>),
-  watch: art(<><path d="M0 92Q180 52 360 92" fill="none" stroke="#7f95ee" strokeWidth="7" /><path d="M0 74Q180 34 360 74" fill="none" stroke="url(#g1)" strokeWidth="4" />{Array.from({ length: 60 }, (_, i) => <circle key={i} cx={(i * 61) % 360} cy={66 + ((i * 37) % 20) - 20 * Math.sin((((i * 61) % 360) / 360) * Math.PI)} r="2.200" fill={['#ffd977', '#fff', '#ff6f91', '#7fb6ff'][i % 4]} />)}<use href="#lamps" x="62" y="20" width="50" height="103" /><use href="#lamps" x="248" y="20" width="50" height="103" /><use href="#wicket" x="164" y="58" width="32" height="64" /></>),
+  single: art(<use href="#mode_single" width="360" height="130" />),
+  multi: art(<use href="#mode_multi" width="360" height="130" />),
+  watch: art(<use href="#cup" x="137" y="7" width="86" height="121" />),
 }
 const Hero = () => <div className="hero-art" dangerouslySetInnerHTML={{ __html: heroArt }} />
 

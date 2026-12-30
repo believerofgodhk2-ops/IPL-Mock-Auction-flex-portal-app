@@ -46,7 +46,7 @@ window.introScore=(c,dest,t0)=>{
 
 const finish=()=>{if(done)return;done=true;try{sessionStorage.setItem('auction:in','1')}catch{}timers.forEach(clearTimeout);box.remove();root.inert=false;removeEventListener('keydown',key,true);
   const c=ctx;if(c)setTimeout(()=>c.close().catch(()=>{}),1500);
-  root.querySelector('.brand')?.focus({preventScroll:true});document.activeElement?.blur()};
+  root.querySelector('.brand')?.focus({preventScroll:true});document.activeElement?.blur();dispatchEvent(new Event('intro-done'))};
 const skip=()=>{if(ctx)ctx.suspend().catch(()=>{});finish()};
 const key=e=>{if(e.key==='Escape')skip();if(box.classList.contains('go')||e.key.toLowerCase()==='b')e.stopPropagation()};
 
@@ -70,7 +70,7 @@ let again=false;try{const p=sessionStorage.getItem('auction:path'),left=Number(s
 if(again||/^\/watch\//.test(location.pathname)||/^#watch-/.test(location.hash))box.remove();else{
 box.hidden=false;root.inert=true;
 go.addEventListener('click',e=>{e.stopPropagation();start(true)});
-mute.addEventListener('click',e=>{e.stopPropagation();start(false)});
+mute.addEventListener('click',e=>{e.stopPropagation();dispatchEvent(new Event('intro-quiet'));start(false)});
 addEventListener('keydown',key,true);
 // Browsers block sound until a tap, so the website waits at a gate. The apps may play at launch, once the launch screen has gone.
 if(mobileApp){box.classList.add('auto');import('../lib/mobile.ts').then(m=>m.showApp()).then(()=>start(true),()=>start(true))}else if(native)start(true);else go.focus({preventScroll:true});

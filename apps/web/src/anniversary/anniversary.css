@@ -202,6 +202,8 @@ main>.modes{gap:14px}.modes>article+article,.modes .mode-opts+article{border-top
 .gate .btn{margin-top:14px;min-height:66px;padding:14px 44px;font-size:26px}
 .gate .quiet{min-height:44px;margin:0;padding:8px 16px;font-size:18px}
 .gate .fine{color:#cdd6f7;max-width:46ch}
+/* A phone held sideways: the emblem beside the words, so the way in is always on screen. */
+@media(max-height:520px) and (min-width:561px){.gate{grid-template-columns:auto minmax(0,1fr);column-gap:28px;row-gap:6px;align-items:center;padding:8px 20px;width:min(100%,820px)}.gate>svg{grid-column:1;grid-row:1/6;width:auto;height:min(64vh,250px)}.gate>:not(svg){grid-column:2}.gate p:first-of-type{font-size:clamp(24px,4.3vw,42px);white-space:nowrap}.gate .btn{margin-top:4px;min-height:54px;padding:8px 36px;font-size:23px}.gate .quiet{min-height:44px;margin:0}}
 .show{visibility:hidden;gap:10px}
 .show::before{content:"";position:absolute;inset:-8% -20%;z-index:-1;background:radial-gradient(50% 50%,#050a2ce6 0,#050a2c99 55%,#050a2c00)}
 .show .em{width:min(430px,74vw,48vh);height:auto}

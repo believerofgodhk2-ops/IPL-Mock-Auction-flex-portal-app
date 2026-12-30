@@ -53,7 +53,8 @@ export function Announcer() {
   return <><div className="sr" aria-live="polite">{polite}</div><div className="sr" aria-live="assertive">{loud}</div></>
 }
 
-const Tick = ({ sold }: { sold?: boolean }) => <svg viewBox="0 0 80 80" className="mark" aria-hidden="true"><circle cx="40" cy="40" r="35" pathLength="1" />{sold ? <path d="M23 41l12 12 23-26" pathLength="1" /> : <><path d="M26 26l28 28" pathLength="1" /><path d="M54 26 26 54" pathLength="1" /></>}</svg>
+/** The hammer comes down on its block, and the tick or cross springs up out of the blow. All three share one centre, on every screen size. */
+const Tick = ({ sold }: { sold?: boolean }) => <span className="struck" aria-hidden="true"><svg className="anvil" viewBox="0 0 520 300"><use href="#block" /></svg><i className="ring" /><svg viewBox="0 0 80 80" className="mark" aria-hidden="true"><circle cx="40" cy="40" r="35" pathLength="1" />{sold ? <path d="M23 41l12 12 23-26" pathLength="1" /> : <><path d="M26 26l28 28" pathLength="1" /><path d="M54 26 26 54" pathLength="1" /></>}</svg><i className="swing"><svg className="ghost" viewBox="0 0 900 520"><use href="#hammer" /></svg><svg className="ghost two" viewBox="0 0 900 520"><use href="#hammer" /></svg><svg className="strike" viewBox="0 0 900 520"><use href="#hammer" /></svg></i></span>
 function Result({ last, p }: { last: NonNullable<View['last']>; p: PlayerInfo }) {
   const { snap } = useSession(), sold = last.outcome === 'SOLD', f = last.team ? snap.teams[last.team] : null
   // On small screens part of the card can be off the page, so it is brought into view for the announcement.

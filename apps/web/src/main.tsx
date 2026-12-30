@@ -1,5 +1,5 @@
 import './lib/polyfills.ts'
-import { Component, StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, createContext, StrictMode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { OfficialData, TeamId } from '@auction/engine'
 import '@fontsource/saira-condensed/latin-600.css'
@@ -19,11 +19,14 @@ import './anniversary/fit.css'
 import './anniversary/blend.css'
 import './anniversary/menu.css'
 import './anniversary/finale.css'
+import './anniversary/sounds.css'
 import './anniversary/device.css'
 import { installKits } from './ui/jersey.ts'
 import './anniversary/intro.js'
 import { Btn, SessionCtx, UiProvider, useUi } from './ui/ui.tsx'
 import { Menu } from './ui/menu.tsx'
+import { Sounds } from './ui/sounds.tsx'
+import { music } from './lib/music.ts'
 import { api, EMBED, load, mobileApp, native, pref } from './lib/platform.ts'
 import { kept, REFRESHED, restoreScroll, useKept } from './lib/keep.ts'
 import { loadOfficial, LocalSession, reopen, RemoteSession, type HistoryItem, type SavedLocal, type Session, type Snap } from './lib/session.ts'
@@ -46,10 +49,15 @@ function useRoute() {
   const go = useCallback((path: string, state?: unknown) => { if (!EMBED) history.pushState(null, '', path); kept.go(path.replace(/\?.*token=.*/, '')); setR({ path, state }); scrollTo(0, 0) }, [])
   return { ...r, go }
 }
+/** Tells the menu when somebody is inside an auction, and not just on the page for joining one. */
+const InsideCtx = createContext<(inside: boolean) => void>(() => {})
 function Live({ s, d, go }: { s: Session; d: OfficialData; go: (p: string, st?: unknown) => void }) {
   const real = useSyncExternalStore(s.subscribe, () => s.snap) as Snap, ui = useUi(), [peek, setPeek] = useKept('peek', false), v = real.view
   // The host's own look at the spectator view: the same auction, with every control taken away.
   const value = useMemo(() => (peek ? { s: Object.create(s, { act: { value: async () => ({ ok: false, error: 'The spectator view cannot change the auction.' }) } }) as Session, snap: { ...real, me: { id: 'viewer', team: null, host: false, spectator: true } } } : { s, snap: real }), [s, real, peek]), snap = value.snap, watch = snap.me.spectator
+  const tell = useContext(InsideCtx), out = snap.conn === 'closed'; useEffect(() => { tell(!out); return () => tell(false) }, [tell, out])
+  // The music plays on through the lobby and stops for the auction itself.
+  const quiet = !out && v?.core.phase !== 'lobby'; useEffect(() => { music.hush(quiet); return () => music.hush(false) }, [quiet])
   const leave = async () => {
     if (peek) { if (await ui.confirm('Leave the spectator view? You go back to your own screen, and the auction carries on.', 'Leave')) setPeek(false); return }
     if (watch) { if (await ui.confirm('Leave this auction? You can come back with the same link while it is live.', 'Leave')) go('/'); return } if (await ui.confirm(s.kind === 'local' ? 'Leave this auction? It is saved, and you can resume it from the home screen.' : 'Leave the room? You can come back with the same link.', 'Leave')) go('/') }
@@ -101,7 +109,7 @@ function DeskGate({ d, code, query, secret, go }: { d: OfficialData; code: strin
     {secret || invite.current ? <form className="fields" onSubmit={e => { e.preventDefault(); void enter() }}><label>Your name<input value={name} maxLength={24} required autoFocus onChange={e => setName(e.target.value)} /></label><div className="row"><Btn type="submit" kind="gold" busy={busy} disabled={!name.trim()}>Join as auctioneer</Btn></div></form> : <><p>Open the full auctioneer link the host sent you.</p><Btn onClick={() => go('/')}>Go home</Btn></>}</main>
 }
 function Shell() {
-  const { path, state, go } = useRoute(), [d, setD] = useState<OfficialData>(), [err, setErr] = useState(''), [inst, setInst] = useState<InstallEvent | null>(null), [upd, setUpd] = useState<ServiceWorker | null>(null), [net, setNet] = useState(navigator.onLine)
+  const [inside, setInside] = useState(false), { path, state, go } = useRoute(), [d, setD] = useState<OfficialData>(), [err, setErr] = useState(''), [inst, setInst] = useState<InstallEvent | null>(null), [upd, setUpd] = useState<ServiceWorker | null>(null), [net, setNet] = useState(navigator.onLine)
   useEffect(() => { if (d) restoreScroll() }, [d])
   useEffect(() => { loadOfficial().then(setD, () => setErr('The player data could not be loaded. Refresh to try again.')) }, [])
   useEffect(() => { const a = (e: Event) => { e.preventDefault(); setInst(e as InstallEvent) }, b = () => setInst(null), n = () => setNet(navigator.onLine); addEventListener('beforeinstallprompt', a); addEventListener('appinstalled', b); addEventListener('online', n); addEventListener('offline', n); return () => { removeEventListener('beforeinstallprompt', a); removeEventListener('appinstalled', b); removeEventListener('online', n); removeEventListener('offline', n) } }, [])
@@ -114,16 +122,14 @@ function Shell() {
   return <><a className="skip" href="#main">Skip to content</a>
     <header className="top"><svg className="hl l" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><svg className="hl r" viewBox="0 0 160 160" aria-hidden="true"><use href="#lamps" width="160" height="330" /></svg><button className="brand" onClick={() => !live && go('/')} title="Go home"><svg viewBox="0 0 232 244" aria-hidden="true"><use href="#mark" /></svg><span><b>IPL 2027</b><i>Mock Auction</i></span></button>
       <div className="anniv"><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg><span><b className="foil">IPL <em>20th</em> Anniversary</b><small>Twenty seasons, 2008 to 2027</small></span></div>
-      <div className="status">{live && <span className="live">Live</span>}{!net && <span className="tag warn">Offline: single player only</span>}</div><Menu d={d} live={live} go={go} install={inst && (() => void inst.prompt())} /></header>
+      <div className="status">{live && <span className="live">Live</span>}{!net && <span className="tag warn">Offline: single player only</span>}</div><Sounds /><Menu d={d} live={live} joining={live && !inside && p !== '/play'} go={go} install={inst && (() => void inst.prompt())} /></header>
     {upd && <div className="offline update" role="status">A new version is ready. <Btn onClick={() => upd.postMessage('skip')}>Update now</Btn></div>}
-    <Guard>{err ? <main id="main"><p className="bad">{err}</p></main> : !d ? <main id="main" className="hero"><h1>IPL 2027 Mock Auction</h1></main>
+    <InsideCtx.Provider value={setInside}><Guard>{err ? <main id="main"><p className="bad">{err}</p></main> : !d ? <main id="main" className="hero"><h1>IPL 2027 Mock Auction</h1></main>
       : room ? <RoomGate key={room} d={d} code={room} query={query} go={go} /> : seen ? <WatchGate key={seen} d={d} code={seen} query={query} go={go} /> : desk ? <DeskGate key={desk} d={d} code={desk} query={query} go={go} /> : chair ? <DeskGate key={chair[1]} d={d} code={chair[1]!} secret={chair[2]!} go={go} /> : shared ? <WatchGate key={shared} d={d} code={shared} go={go} /> : p === '/install' && !EMBED && !native ? <Install prompt={inst} go={go} /> : p === '/play' ? <Play d={d} state={state} go={go} /> : p === '/new/single' || p === '/new/host' ? <Setup key={path} d={d} kind={p === '/new/host' ? 'host' : 'single'} query={query} go={go} />
-      : p!.startsWith('/history/') ? <History d={d} id={p!.slice(9)} go={go} /> : <Home d={d} go={go} />}</Guard>{!live && <Ground />}</>
+      : p!.startsWith('/history/') ? <History d={d} id={p!.slice(9)} go={go} /> : <Home d={d} go={go} />}</Guard></InsideCtx.Provider>{!live && <Ground />}</>
 }
 /** The pitch at the foot of every page outside the auction room. */
-const Ground = () => <footer className="ground"><svg viewBox="0 0 1600 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <path d="M0 120Q800 40 1600 120V230H0z" fill="#0f6b46" /><path d="M0 150Q800 74 1600 150V190Q800 112 0 190z" fill="#16835a" /><path d="M560 230 690 92h220l130 138z" fill="#c9a062" /><path d="M640 178h320M612 208h376" stroke="#fff" strokeWidth="3" opacity=".75" />
-  <use href="#wicket" x="762" y="2" width="76" height="158" /><use href="#ball" x="868" y="146" width="40" height="40" /><use href="#bat" x="1080" y="20" width="44" height="190" transform="rotate(62 1102 115)" /><use href="#ball" x="470" y="140" width="46" height="46" /></svg>
+const Ground = () => <footer className="ground"><picture><source media="(max-width:720px)" srcSet="/art/ground_m.webp" /><img src="/art/ground.webp" width="2200" height="846" alt="" loading="lazy" decoding="async" /></picture>
   <p><b className="foil">IPL 20th Anniversary</b><span>IPL 2027 Mock Auction</span><span className="disclaimer">Unofficial fan project. Not connected with the BCCI, the IPL or any franchise.</span></p></footer>
 function History({ d, id, go }: { d: OfficialData; id: string; go: (p: string) => void }) {
   const [h, setH] = useState<HistoryItem | null>()

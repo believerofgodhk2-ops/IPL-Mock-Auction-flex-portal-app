@@ -9,8 +9,8 @@
 .anniv b{font-size:clamp(26px,2.75vw,40px)}
 .anniv em{font-style:normal;font-size:1.42em;line-height:.8}
 .top>.hl{position:absolute;bottom:4px;width:92px;height:92px;pointer-events:none}
-.hl.l{left:calc(50% - 440px)}.hl.r{right:calc(50% - 440px)}
-@media(max-width:1320px){.hl{display:none}}
+.hl.l{left:calc(50% - 450px)}.hl.r{right:calc(50% - 450px)}
+@media(max-width:1500px){.hl{display:none}}
 
 /* Stadium lights and wickets in the page margins */
 .backdrop{background:radial-gradient(22% 52% at 0 6%,#7f94ff66,#0000),radial-gradient(22% 52% at 100% 6%,#7f94ff66,#0000),radial-gradient(44% 46% at 0 100%,#7a1f7a70,#0000),radial-gradient(44% 48% at 100% 92%,#8a1f6670,#0000),linear-gradient(165deg,#1b2080 0,#24176c 32%,#0f1760 60%,#0a0c3c 100%)}
@@ -86,8 +86,8 @@ main>section>h2::after{content:"";flex:1;height:12px;min-width:20px;opacity:.75;
 
 /* The pitch at the foot of the page */
 .ground{position:relative;margin-top:-24px;overflow:hidden}
-.ground svg{display:block;width:100%;height:clamp(150px,15vw,230px)}
-.ground p{display:grid;justify-items:center;gap:4px;margin:0;padding:14px 20px 22px;text-align:center;background:#0b4f34;color:#fff;font-size:15px}
+.ground img{display:block;width:100%;height:auto;aspect-ratio:2600/1000;object-fit:cover;object-position:50% 100%;-webkit-mask-image:linear-gradient(180deg,#0000 0,#000 9%);mask-image:linear-gradient(180deg,#0000 0,#000 9%)}@media(max-width:720px){.ground img{aspect-ratio:1300/1000}}
+.ground p{display:grid;justify-items:center;gap:4px;margin:0;padding:14px 20px 22px;text-align:center;background:linear-gradient(180deg,#0a2a12 0,#072010 100%);color:#fff;font-size:15px;position:relative}.ground p::before{content:"";position:absolute;inset:auto 0 100%;height:14px;background:linear-gradient(0deg,#0a2a12,#0a2a1200);pointer-events:none}
 .ground .foil{font:800 23px/1.1 var(--grand)}
 
 @media(max-width:1180px){.flags ul{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:14px}.flags a{min-height:190px}}

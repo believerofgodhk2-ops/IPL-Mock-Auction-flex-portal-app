@@ -32,7 +32,7 @@ The live site is a Docker web service that deploys by itself from `main`: https:
 | `HOST_PASSCODE` | No | If set, needed to create a room |
 | `ALLOWED_ORIGINS` | No | Extra web addresses allowed to connect, comma separated |
 | `PHOTO_URL` | No | Address pattern for your own player headshots, for example `https://cdn.example.com/players/{slug}.jpg`. `{slug}` becomes `trent-boult`, `{name}` becomes the encoded name. Use pictures you have the right to show |
-| `ANDROID_CERT_SHA256` | Android app | Fingerprint of the key the Android app is signed with, so invite links open the app. See NATIVE.md |
+| `ANDROID_CERT_SHA256` | Android app | Fingerprint of the key the Android app is signed with, so links open the app. Only needed for a different key than the published app's. See NATIVE.md |
 | `ANDROID_APP_ID` | No | Default `com.mockauction.app` |
 | `LIVE_VIEWERS` | No | Live viewer connections held at once across all auctions. Default 10000. Viewers beyond it move to the cached feed by themselves |
 | `TRUST_PROXY` | Behind a proxy | `1` reads the visitor address from the proxy, for rate limits. Only set it when a proxy is in front |
