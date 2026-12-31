@@ -6,9 +6,9 @@
 .lot .lot-top{padding:clamp(8px,1.4cqi,14px) clamp(12px,2.2cqi,22px) 0;font-size:clamp(15px,2cqi,18px);flex-wrap:wrap}
 /* --name is how many letters the name has. A long name gets smaller letters before it wraps. */
 .lot .who h1{font-size:clamp(26px,min(7cqi,118cqi/max(var(--name),9)),62px);overflow-wrap:normal;text-wrap:balance}
-/* The player's photo or initials, beside the name at every size. The shape never changes. */
-.lot{--ph:clamp(84px,17cqi,128px)}
-.lot .photo{width:var(--ph);height:auto;font-size:calc(var(--ph)*.5)}
+/* The player's photo or initials, beside the name at every size. It is always a square, --ph on each side. */
+.lot{--ph:clamp(100px,20.2cqi,152px)}
+.lot .photo{width:var(--ph);height:auto;font-size:calc(var(--ph)*.42)}
 .lot .facts{font-size:clamp(14px,1.9cqi,17px);gap:clamp(4px,.7cqi,7px) clamp(9px,1.7cqi,16px)}
 .lot .nums{gap:clamp(4px,1cqi,10px) clamp(14px,3.2cqi,30px)}
 .lot .nums dt{font-size:clamp(13px,1.65cqi,15px)}
@@ -37,14 +37,14 @@
 /* Narrow cards: photo, then name and facts beside it as on wide ones. The figures and the clock share the row below. */
 @container lot (max-width:470px){
 .lot .lot-main{grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center}.lot .who{display:contents}
-.lot .photo{--ph:clamp(80px,25cqi,108px);grid-column:1;grid-row:1/3;align-self:start}
+.lot .photo{--ph:clamp(95px,29.7cqi,128px);grid-column:1;grid-row:1/3;align-self:start}
 .lot .who h1,.lot .who .facts{grid-column:2/-1}.lot .who h1{align-self:end;font-size:clamp(22px,min(9.4cqi,118cqi/max(var(--word),6)),42px)}.lot .who .facts{align-self:start}
 .lot .nums{grid-column:1/3;grid-row:3}.lot .ring{grid-column:3;grid-row:3}.lot .who .pnotes{grid-column:1/-1}}
 @container lot (max-width:330px){.lot .lot-main{gap:4px 10px}.lot .who .facts{gap:1px 8px;line-height:1.35}.lot .nums{gap:2px 12px}.lot .ring{--r:66px}.lot .paddle{flex-direction:column;align-items:stretch}.lot .leader{justify-content:flex-start;text-align:left}}
 @media(max-height:820px) and (min-width:561px){.lot{--mark:clamp(46px,7cqi,66px)}.lot .paddle{padding-block:6px;min-height:calc(var(--mark)*1.12 + 20px)}.lot .paddle .price{font-size:clamp(34px,7cqi,64px)}}
 
 /* A phone on its side: one column, so the card has the whole width and fits the short screen. */
-@media(max-height:500px) and (orientation:landscape){.stage{grid-template-columns:minmax(0,1fr)}.lot{min-height:0}.lot .lot-main{padding-block:2px 6px}.lot .who{gap:4px}.lot .pnotes{display:none}.lot .who h1{font-size:clamp(24px,4.2cqi,38px)}.lot .ring{--r:78px}.lot .photo{--ph:76px}.lot .nums dd{font-size:20px}.lot .nums dt{font-size:13px}.lot{--mark:44px}.lot .paddle{padding-block:4px;min-height:0}.lot .paddle .price{font-size:36px}.lot .leader{font-size:26px}.lot .bidbar{padding-block:6px}.lot .bidbtn,.lot .passbtn{min-height:46px!important;font-size:20px!important}.board ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:500px) and (orientation:landscape){.stage{grid-template-columns:minmax(0,1fr)}.lot{min-height:0}.lot .lot-main{padding-block:2px 6px}.lot .who{gap:4px}.lot .pnotes{display:none}.lot .who h1{font-size:clamp(24px,4.2cqi,38px)}.lot .ring{--r:78px}.lot .photo{--ph:90px}.lot .nums dd{font-size:20px}.lot .nums dt{font-size:13px}.lot{--mark:44px}.lot .paddle{padding-block:4px;min-height:0}.lot .paddle .price{font-size:36px}.lot .leader{font-size:26px}.lot .bidbar{padding-block:6px}.lot .bidbtn,.lot .passbtn{min-height:46px!important;font-size:20px!important}.board ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:350px){.anniv svg{width:40px;height:38px}.anniv b{font-size:12.5px}.brand svg{width:40px;height:42px}.brand b{font-size:18px}.brand i{font-size:12px}}
 
 /* ---- franchise list: nothing is cut off ---- */
@@ -86,3 +86,8 @@
 .verdict.sold .v-to .v-price{padding:0 12px calc(var(--u)*2.5)}
 .verdict.sold .stamp{font-size:calc(var(--u)*15)}.verdict.sold .mark{width:calc(var(--u)*14)}.verdict.sold .v-name{font-size:min(calc(var(--u)*17),calc(196cqw/max(var(--name),6)))}}
 @media(prefers-reduced-motion:reduce){.verdict.sold .mark,.verdict.sold .stamp,.verdict.sold .v-name,.verdict.sold .v-to,.v-kit .crest{animation:none}}
+
+/* ---- the player box starts level with the top of the name's capital letter: .15em is the space above it in this typeface ---- */
+.lot .lot-main{padding-top:calc(clamp(6px,1cqi,10px) + clamp(5px,1.2cqi,11px));align-items:start}.lot .who,.lot .photo{align-self:start}.lot .ring{align-self:center}
+.lot .who h1{margin-top:-.15em}
+@container lot (max-width:470px){.lot .lot-main{grid-template-rows:auto 1fr}.lot .who h1{align-self:start}.lot .nums{align-self:center}}

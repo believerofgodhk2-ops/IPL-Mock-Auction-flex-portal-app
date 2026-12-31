@@ -16,7 +16,7 @@ DEFS = ''.join([
  lin('wood', [(0, '#c98d4c'), (.12, '#f3cf95'), (.36, '#fff0cc'), (.62, '#f2cd90'), (.88, '#d9a562'), (1, '#b87c3c')], 0), lin('edge', [(0, '#a4662b'), (.5, '#cf9450'), (1, '#8a511c')], 0),
  lin('cane', [(0, '#6a340c'), (.32, '#e09a55'), (.6, '#a55a20'), (1, '#4c2206')], 0),
  lin('round', [(0, '#050a30', .62), (.16, '#050a30', .1), (.27, '#ffffff', .62), (.36, '#ffffff', .12), (.6, '#050a30', .05), (1, '#050a30', .72)], 0),
- rad('ball', [(0, '#ff9a90'), (.28, '#e02238'), (.7, '#a80f26'), (1, '#560716')]), rad('field', [(0, '#4f74ff'), (.42, '#2440c4'), (1, '#090f45')], .5, .36, .75),
+ rad('ball', [(0, '#ffffff'), (.62, '#ffffff'), (1, '#eef2f8')]), rad('ballshade', [(0, '#5a6b88', 0), (.60, '#5a6b88', 0), (.84, '#5a6b88', .22), (1, '#3c4a66', .5)], .38, .34, .82), rad('field', [(0, '#4f74ff'), (.42, '#2440c4'), (1, '#090f45')], .5, .36, .75),
  rad('glow', [(0, '#fffbe0', 1), (.3, '#ffe08a', .7), (1, '#ffc94a', 0)], .5, .5, .5), rad('shade', [(0, '#03150a', .65), (.6, '#03150a', .35), (1, '#03150a', 0)], .5, .5, .5),
  lin('turf', [(0, '#2f9a3c'), (.5, '#1f7f2f'), (1, '#0d4a1c')]), lin('clay', [(0, '#e9c48c'), (.5, '#d6a566'), (1, '#b27c40')]),
 ])
@@ -68,15 +68,21 @@ def stumps(o=6, H=900):
         x0, x1 = a + 8 + (22 if a else 0), z + (22 if not a else 50); m = (x0 + x1) / 2; b += p('M%s 58H%sV71H%sZ' % (x0, x1, x0), 'gold', 4) + ''.join('<rect x="%s" y="47" width="15" height="35" rx="7" fill="url(#gold)" stroke="%s" stroke-width="3.5"/>' % (m - 37 + i * 15, K) for i in range(5)) + p('M%s 55H%s' % (m - 30, m + 28), 'none', 4, '#ffffff', opacity='.8')
     return b
 def ball(R=100, ring=True, o=None):
-    o = o or R * .055; s = ''
+    """The white ball of limited-overs cricket: a pure white cover and six rows of stitches, green in the outer rows and white in the two beside the join."""
+    o = o or R * .055; s = ''; D = R * .985
     if ring: s += '<circle r="%s" fill="url(#rim)" stroke="%s" stroke-width="%s"/>' % (R * 1.19, K, o)
-    s += '<circle r="%s" fill="url(#ball)" stroke="%s" stroke-width="%s"/>' % (R, K, o * (.7 if ring else 1)); q = ''
-    for k, c in ((-.085, 1), (.085, 1)): q += p('M%.1f %.1fQ%.1f 0 %.1f %.1f' % ((k - .10) * R, -R * .985, (k * 1.5 + .34) * R, (k - .10) * R, R * .985), 'none', R * .022, '#ffe3c0')
-    q += p('M%.1f %.1fQ%.1f 0 %.1f %.1f' % (-.10 * R, -R * .99, .34 * R, -.10 * R, R * .99), 'none', R * .05, '#6d0a1b')
-    for i in range(-10, 11):
-        t = (i / 10.6 + 1) / 2; y = (-1 + 2 * t) * R * .985; bx = lambda k: ((1 - t) ** 2 + t * t) * (k - .10) * R + 2 * t * (1 - t) * (k * 1.5 + .34) * R; l = R * .115
-        for k, d in ((-.085, -1), (.085, 1)): x = bx(k); q += p('M%.1f %.1fL%.1f %.1f' % (x - d * l * .25, y + l * .18, x + d * l, y - l * .42), 'none', R * .034, '#fff4dc')
-    s += clip('M%s 0A%s %s 0 1 1 %s 0A%s %s 0 1 1 %s 0Z' % (-R * .975, R * .975, R * .975, R * .975, R * .975, R * .975, -R * .975), g(q, 'rotate(18)')) + p('M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f' % (-.74 * R, -.30 * R, .8 * R, .8 * R, -.22 * R, -.77 * R), 'none', R * .13, '#ffffff', opacity='.72') + '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#fff" opacity=".6"/>' % (-.72 * R, -.10 * R, R * .05); s += p('M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f' % (.86 * R, .22 * R, .89 * R, .89 * R, .28 * R, .84 * R), 'none', R * .05, '#ff8d86', opacity='.55'); return s
+    s += '<circle r="%s" fill="url(#ball)" stroke="%s" stroke-width="%s"/>' % (R, K, o * (.7 if ring else 1))
+    at = lambda k, t: (((1 - t) ** 2 + t * t) * (k - .10) * R + 2 * t * (1 - t) * (k * 1.5 + .34) * R, (-1 + 2 * t) * D)
+    along = lambda k: 'M%.1f %.1fQ%.1f 0 %.1f %.1f' % ((k - .10) * R, -D, (k * 1.5 + .34) * R, (k - .10) * R, D)
+    q = p(along(0), 'none', R * .43, '#dfe4ec') + p(along(0), 'none', R * .39, '#fafbfd')           # the seam stands a little proud of the cover
+    n = 24
+    for k, l, w, c in ((-.190, .031, .036, '#0b7a45'), (.190, .031, .036, '#0b7a45'), (-.118, .031, .036, '#0b7a45'), (.118, .031, .036, '#0b7a45'), (-.046, .031, .036, '#b4bdca'), (.046, .031, .036, '#b4bdca')):
+        d = 1 if k > 0 else -1
+        for i in range(n):
+            t = (i + .5) / n; x, y = at(k * .86, t); a, b = at(k * .86, t + .012); dx, dy = a - x, b - y; m = math.hypot(dx, dy); ux, uy = dx / m, dy / m; vx, vy = ux * .88 - d * uy * .47, uy * .88 + d * ux * .47; q += p('M%.1f %.1fL%.1f %.1f' % (x - vx * l * R, y - vy * l * R, x + vx * l * R, y + vy * l * R), 'none', R * w, c)
+    q += p(along(0), 'none', R * .014, '#8b97a8')
+    s += clip('M%s 0A%s %s 0 1 1 %s 0A%s %s 0 1 1 %s 0Z' % (-R * .975, R * .975, R * .975, R * .975, R * .975, R * .975, -R * .975), g(q, 'rotate(18)') + '<circle r="%s" fill="url(#ballshade)"/>' % R)
+    return s + p('M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f' % (-.74 * R, -.30 * R, .8 * R, .8 * R, -.22 * R, -.77 * R), 'none', R * .11, '#ffffff', opacity='.95') + p('M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f' % (.86 * R, .22 * R, .89 * R, .89 * R, .28 * R, .84 * R), 'none', R * .035, '#ffffff', opacity='.8')
 def cup(o=7, medal=None):
     """A lidded trophy of our own design: finial, dome, engraved bowl with a ball-and-laurel medal, scrolled handles, fluted stem, stepped base. Middle at x = 0, foot at y = 1200."""
     m = lambda half: half  # (kept simple: every outline below is written for both sides)

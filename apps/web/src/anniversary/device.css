@@ -6,9 +6,9 @@ body{padding:0 var(--sar) var(--sab) var(--sal);-webkit-tap-highlight-color:#000
 .top{padding-top:var(--sat);min-height:calc(var(--head) + var(--sat));margin:0 calc(-1*var(--sar)) 0 calc(-1*var(--sal));padding-left:calc(28px + var(--sal));padding-right:calc(28px + var(--sar))}
 @media (max-width:820px){.top{padding-left:calc(16px + var(--sal));padding-right:calc(16px + var(--sar))}}
 @media (max-width:420px){.top{padding-left:calc(10px + var(--sal));padding-right:calc(10px + var(--sar))}}
-@media (min-width:901px){.top>.menu{right:calc(28px + var(--sar));top:calc(50% + var(--sat)/2)}}
-/* The sound switches keep clear of a notch too. */
-@media (min-width:901px){.sounds{right:calc(166px + var(--sar));top:calc(50% + var(--sat)/2)}}
+@media (min-width:1181px){.top>.menu{right:calc(28px + var(--sar));top:calc(50% + var(--sat)/2)}}
+/* The sound switches keep clear of a notch too. From 901 to 1180 both sit in the row itself (bar.css). */
+@media (min-width:1181px){.sounds{right:calc(166px + var(--sar));top:calc(50% + var(--sat)/2)}}
 @media (max-width:900px){.sounds{right:calc(10px + var(--sar))}}
 .menu ul{max-height:calc(100dvh - var(--head) - var(--sat) - 16px);overflow-y:auto}
 .gate{padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));max-height:100%;overflow-y:auto}

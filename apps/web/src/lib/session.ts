@@ -29,6 +29,8 @@ export interface Session {
   now(): number
   /** How far behind the auction this connection runs, in milliseconds. Zero for live ones. */
   lag: number
+  /** Settles once a finished auction is in the history and anyone watching has been told. */
+  settled?(): Promise<void>
   close(): void
 }
 export const loadOfficial = () => import('@auction/engine/official').then(m => m.default as unknown as OfficialData)
@@ -84,7 +86,7 @@ export class LocalSession extends Base implements Session {
     if (sig === this.sig) return
     const view = makeView(this.a); this.caller.see(view, performance.now()); view.say = structuredClone(s.say ?? [])
     this.sig = [sig.slice(0, sig.lastIndexOf(',')), this.caller.last].join(); this.emit({ view }); this.saving ||= window.setTimeout(this.store, 1500)
-    if (s.phase === 'ended' && !this.filed) { this.filed = true; void this.file() }
+    if (s.phase === 'ended' && !this.filed) { this.filed = true; this.filing = this.file() }
     if (s.phase === 'lobby') this.filed = false
   }
   private saved(): SavedLocal { return { state: this.a.s, custom: this.custom, team: this.team, name: this.name, at: Date.now() } }
@@ -97,6 +99,8 @@ export class LocalSession extends Base implements Session {
     await save('history', [item, ...((await load<HistoryItem[]>('history')) ?? [])].slice(0, 12)); await save('current', undefined)
   }
   async act(i: Intent) { this.tick(); const r = this.a.act(this.actor, i); this.refresh(); return r }
+  private filing?: Promise<void>
+  async settled() { await Promise.all([this.filing, this.share.state === 'live' && new Promise(f => setTimeout(f, 700))]) }
   /** Something the auctioneer asked for from another device. They hold no franchise, whatever the request says. */
   fromDesk(name: string, i: Intent): Outcome { if (!this.share.desk.on) return { ok: false, error: 'The host has switched off your controls.' }; this.tick(); const r = this.a.act({ host: true, team: null, name: name || 'Auctioneer', auctioneer: true }, i); this.refresh(); return r }
   /** Records something the host did about the auctioneer. */
