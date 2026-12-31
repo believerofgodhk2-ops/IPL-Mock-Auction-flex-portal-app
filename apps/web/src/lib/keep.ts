@@ -10,6 +10,10 @@ export const kept = {
   /** False when it did not fit or storage is blocked. */
   set(k: string, v: string | null) { try { const s = store(); if (!s) return false; if (v === null) s.removeItem(K + k); else s.setItem(K + k, v); return true } catch { return false } },
   json<T>(k: string): T | undefined { try { return JSON.parse(this.get(k) ?? '') as T } catch { return undefined } },
+  /** Puts away a page's choices and scroll position as somebody moves on from it, for when they come back. */
+  leave(i: number) { try { const s = store(); if (s) this.set('b:' + i, JSON.stringify({ y: Math.round(scrollY), k: Object.fromEntries(Object.keys(s).filter(k => k.startsWith(K + 'k:')).map(k => [k, s.getItem(k)])) })) } catch { /* blocked */ } },
+  /** Brings them back and returns the scroll position. */
+  back(i: number) { const b = this.json<{ y: number; k: Record<string, string> }>('b:' + i); try { for (const [k, v] of Object.entries(b?.k ?? {})) store()?.setItem(k, v) } catch { /* full */ } return b?.y ?? 0 },
   /** Moves to another page: its address is remembered and the last page's choices are dropped. */
   go(path: string) { settled = true; try { const s = store(); if (s) for (const k of Object.keys(s)) if (k.startsWith(K + 'k:')) s.removeItem(k) } catch { /* blocked */ } this.set('path', path) },
 }

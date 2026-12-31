@@ -1,12 +1,14 @@
 import { EMBED, packed, pref } from './platform.ts'
 
 /**
- * Background music for every page before an auction starts. Five tracks of about two minutes, written for this portal
- * (scripts/music/compose.py), played in a new order each visit. It fades away when the auction opens and comes back afterwards from the same place.
+ * Background music for every page before an auction starts. Ten tracks of about two minutes, written for this portal
+ * (scripts/music/rock.py), played in a random order that changes each time round. It fades away when the auction opens and comes back afterwards from the same place.
  */
 declare const __MUSIC__: [name: string, seconds: number, version: string][]
-const base = new URL(EMBED ? 'music/' : '/music/', document.baseURI).href, LEVEL = 0.4
-const TRACKS = [...__MUSIC__]; for (let i = TRACKS.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [TRACKS[i], TRACKS[j]] = [TRACKS[j]!, TRACKS[i]!] }
+const base = new URL(EMBED ? 'music/' : '/music/', document.baseURI).href, LEVEL = 0.29 // the tracks are mastered loud
+const TRACKS = [...__MUSIC__]
+/** A new random order. The track that has just played never comes straight back. */
+const shuffle = (again: boolean) => { const last = TRACKS.at(-1); for (let i = TRACKS.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [TRACKS[i], TRACKS[j]] = [TRACKS[j]!, TRACKS[i]!] } if (again && TRACKS[0] === last) TRACKS.push(TRACKS.shift()!) }
 
 class Music {
   on = pref.get('music') !== '0'
@@ -36,7 +38,7 @@ class Music {
   private async next() {
     if (this.busy) return; this.busy = true
     try {
-      const [name, , v] = TRACKS[this.at++ % TRACKS.length]!; let raw = packed(name + '.mp3'); if (!raw) { const r = await fetch(`${base}${name}.mp3?v=${v}`); if (!r.ok) throw new Error(); raw = await r.arrayBuffer() }
+      if (this.at % TRACKS.length === 0) shuffle(this.at > 0); const [name, , v] = TRACKS[this.at++ % TRACKS.length]!; let raw = packed(name + '.mp3'); if (!raw) { const r = await fetch(`${base}${name}.mp3?v=${v}`); if (!r.ok) throw new Error(); raw = await r.arrayBuffer() }
       const b = await this.ctx!.decodeAudioData(raw), n = this.ctx!.createBufferSource(); n.buffer = b; n.connect(this.out!); n.onended = () => { n.disconnect(); n.buffer = null; this.src = null; void this.next() }; this.src = n; n.start()
     } catch { setTimeout(() => { if (this.wanted && !this.src) void this.next() }, 15_000) } // offline, or a slow connection
     this.busy = false

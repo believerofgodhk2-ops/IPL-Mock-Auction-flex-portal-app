@@ -5,8 +5,8 @@ import { Btn, Dialog, roleLabel } from './ui.tsx'
 import { TapsItem, useQuietRoom } from './sounds.tsx'
 
 type Panel = 'players' | 'install' | ''
-/** The menu in the top bar. Its panels open over the page, so looking something up never leaves a running auction. */
-export function Menu({ d, live, joining, go, install }: { d: OfficialData | undefined; live: boolean; /** On the page a link opens, before joining. */ joining: boolean; go: (p: string) => void; install: (() => void) | null }) {
+/** The menu in the top bar: the same three choices on every page. Its panels open over the page, so looking something up never leaves a running auction. */
+export function Menu({ d, home, install }: { d: OfficialData | undefined; /** Goes to the home page. During an auction it asks first. */ home: () => void; install: (() => void) | null }) {
   const [open, setOpen] = useState(false), [panel, setPanel] = useKept<Panel>('panel', ''), box = useRef<HTMLElement>(null), btn = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
@@ -15,13 +15,10 @@ export function Menu({ d, live, joining, go, install }: { d: OfficialData | unde
   }, [open])
   const room = useQuietRoom()
   const show = (p: Panel) => { setOpen(false); setPanel(p) }, close = () => { setPanel(''); setTimeout(() => btn.current?.focus()) } // once the dialog is gone, or the focus is refused
-  const home = (id?: string) => { setOpen(false); go('/'); if (id) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())) }
   return <><nav className="menu" ref={box} aria-label="Main menu">
     <button type="button" ref={btn} className="btn menub" aria-expanded={open} aria-controls="menu-list" onClick={() => setOpen(!open)}><i aria-hidden="true" /><span>Menu</span></button>
     <ul id="menu-list" hidden={!open}>
-      {joining && <li><button type="button" onClick={() => home()}>Home</button></li>}
-      {!live && <li><button type="button" onClick={() => home()}>Play</button></li>}
-      {!live && <li><button type="button" onClick={() => home('franchises')}>Franchises</button></li>}
+      <li><button type="button" onClick={() => { setOpen(false); home() }}>Home</button></li>
       <li><button type="button" disabled={!d} onClick={() => show('players')}>Player list</button></li>
       <li><button type="button" onClick={() => show('install')}>Installation guide</button></li>
       {room && <TapsItem />}

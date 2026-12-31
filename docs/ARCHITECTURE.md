@@ -111,14 +111,16 @@ The two model files are on the kokoro-onnx releases page on GitHub. Pronunciatio
 
 ## Player photos
 
-`apps/web/src/lib/photo.ts` looks up a photo when a player comes on stage. Nothing is stored in the project.
+Every player in the official list has the organiser's own picture. `scripts/photos/from_pdf.py LIST.pdf` takes them out of the organiser's PDF. A row's name and its list number must both match the player, or the script stops. Each picture shows as much as the document shows and never less: a picture that is not square is first extended with more of itself, and only the rest is filled from its own edge. The result is one sheet of squares for each set in `public/photos`, with `index.json` saying who is where. A set's sheet loads when its first player comes on stage. The installed app and the standalone file carry them all, so they show offline too.
+
+`apps/web/src/lib/photo.ts` uses these sheets for anyone on them and never looks elsewhere. A player from an uploaded list who is not on them is looked up while the app runs:
 
 1. If the server has `PHOTO_URL`, that address is tried first. These pictures are shown as they are, cropped to the box.
 2. Otherwise the player's Wikipedia page is found. It must describe a cricketer, and the birth year must fit the player's age (or, with no age, the country must match), so a namesake is not shown. Only freely licensed pictures with a credit are used, and the credit appears at the top of the card.
 3. `face.ts` looks for one clear front-facing face, using the small pico detector (MIT) in `public/faces.bin`, and crops to head and shoulders. It finds faces and does not identify anyone. Side-on, distant and group pictures are turned down.
 4. Anything else, including being offline or a picture that fails to load, leaves the initials showing. They sit under the photo in the same box, so the size never changes.
 
-The box sits beside the name at every screen size and in every mode. It is 128 by 152 on wide cards and scales down in the same shape on phones and tablets. The single-file preview may not load pictures from other sites and always shows initials.
+The box sits beside the name at every screen size and in every mode. Its top is level with the top of the name. It is a square, 152 on each side on wide cards, and scales down in the same shape on phones and tablets. The version inside Claude may not load pictures from other sites, so there only the organiser's pictures show.
 
 ## Multiplayer
 
@@ -204,14 +206,43 @@ Every link to the portal opens the installed Android app, the home page included
 
 ## Sound before the auction, and buttons
 
-`lib/music.ts` plays five tracks of about two minutes, in a new order each visit, on every page before an auction. It fades out when the auction itself starts and carries on afterwards. The tracks are written and rendered by `scripts/music/compose.py`, so they belong to this project; run it to change them. `lib/taps.ts` computes the button sounds (a knock, the gavel, a chip, bat on ball) and picks one from the kind of control pressed. Each has its own switch in the top bar (`ui/sounds.tsx`), and button sounds can also be switched in the menu during an auction. "Enter without sound" turns both off for that visit.
+`lib/music.ts` plays ten hard-rock tracks of about two minutes, in a random order that changes each time round, on every page before an auction. It fades out when the auction itself starts and carries on afterwards. The tracks are written and rendered by `scripts/music/rock.py`, with sounds from `compose.py` and `matchday.py`, so they belong to this project; run it to change them. `lib/taps.ts` computes the button sounds (a knock, the gavel, a chip, bat on ball) and picks one from the kind of control pressed. Each has its own switch in the top bar (`ui/sounds.tsx`), and button sounds can also be switched in the menu during an auction. "Enter without sound" turns both off for that visit.
+
+## Music while a franchise thinks
+
+`lib/tension.ts` plays a heartbeat that quickens under music while an AI franchise has stopped to talk (`lot.thinking`), or three seconds after a person who has bid on the player is outbid. It takes two tracks in turn, ends with a blow when somebody bids, fades for anything else, and always rests for at least five seconds. It has its own audio output and only reads `voice.speaking` to step back while the auctioneer talks, so it cannot stop or delay her. It follows the auction's Sound button and plays at normal speed only. `scripts/music/tension.py` makes the recordings.
 
 ## The artwork
 
-The emblem, trophy, bat, ball, stumps, hammer, floodlights, stadium and ground share the look of the auction logo: a dark brown outline, gold sheen, soft shade and white glints. They are drawn in code in `scripts/art/kit.py` and `scenes.py`. `shoot.mjs` turns the drawings into pictures, and `place.py` writes `public/art/*.webp` and one `<symbol>` for each in `index.html`. The trophy, stickers and patterns are our own designs, with no brand or maker's name. `ground_m` is the footer picture for narrow screens. In the single-file version each picture is folded in once.
+The emblem, trophy, bat, ball, stumps, hammer, floodlights, stadium and ground share the look of the auction logo: a dark brown outline, gold sheen, soft shade and white glints. They are drawn in code in `scripts/art/kit.py` and `scenes.py`. `shoot.mjs` turns the drawings into pictures, and `place.py` writes `public/art/*.webp` and one `<symbol>` for each in `index.html`. The ball is the white one of limited-overs cricket: six rows of stitches, green outside and white beside the join. The trophy, stickers and patterns are our own designs, with no brand or maker's name. `ground_m` is the footer picture for narrow screens. In the single-file version each picture is folded in once.
 
     python3 scripts/art/scenes.py /tmp/art && node scripts/art/shoot.mjs /tmp/art && python3 scripts/art/place.py /tmp/art
 
 ## The strike
 
 `Tick` in `screens/stage.tsx` holds the block, the hammer and the mark together. `Finale` measures the card and sets the hammer's size and the way from the mark's place to the middle, so the hammer is never cut off and the tick or cross always springs from the blow.
+
+## Bringing a player or a set forward
+
+The host's "All sets" menu searches every player and set, and can show one set alone. **Bring up** sends `bringUp` with a `pid` or a `set`; `takeBack` undoes it. Both are host-only.
+
+- `AuctionState.up` holds what is waiting, soonest first. `openNext()` empties it before it looks at the running order. `setIdx` does not move, so the auction returns to the set it was in without having to remember it.
+- The open lot is never dropped. The entry opens when that lot ends, or at once on **Next player**.
+- A set stays at the front until its players run out. Anything brought up meanwhile goes ahead of a set that has started, and behind entries that have not.
+- A set that was brought forward gets its own first and last announcements. A single player from another set gets none.
+- **Next set** leaves only the set that was brought forward. **Go**, the acceleration round, a restart and the finish clear the list.
+- `selectPlayer` still opens a player at once. The acceleration round uses it.
+
+## Back, Home and leaving an auction
+
+`lib/route.ts` keeps every page as a step in the browser's own history, so a phone's Back, the browser's Back and the Back buttons on the pages all go one page back. The single-file and Claude versions have one address, so there the page is stored in the step.
+
+- A page's choices (`k:` in `lib/keep.ts`) and scroll position are put away as somebody moves on and brought back when they return.
+- A page opened from a link gets the home page placed behind it, so Back leads there and not out of the portal.
+- The menu has the same three choices on every page: Home, Player list and Installation guide.
+- While an auction runs, Home and Back ask first. `Live` in `main.tsx` leaves the question in `guard`. A yes from the host sends `quit`, waits for the results to be saved and goes home. A player, viewer or auctioneer leaves alone. In the lobby and on the results nobody is asked.
+- **Closing the app.** Back on the home page asks "Quit the game?". In the Android app, `MainActivity` hands every press of Back to `window.appBack`, and `AppShell.quit()` closes the app. The installed web app has a step behind the home page that catches Back; a web page may not always close itself, so if it stays open it says to press Back once more. An ordinary browser tab is left alone. A new Android app file has to be built for this to reach the Android app.
+
+## The top bar at every width
+
+`anniversary/bar.css` keeps the bar full as the screen narrows. The floodlights shrink with the room beside the anniversary name. Where they do not fit, the name grows instead. The two sound buttons sit in the bar from 560 to 640 pixels and from 901 up, and just below it at other widths. A test checks every 13 pixels for gaps over 50 and for overlaps.

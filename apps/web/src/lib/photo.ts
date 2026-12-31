@@ -2,10 +2,16 @@ import type { PlayerInfo } from '@auction/engine'
 import { detector, portrait, type Crop } from './face.ts'
 import { EMBED, packed, PACKED, SERVER } from './platform.ts'
 
-/** Player photos are looked up while the app runs. None are stored in the project. Any failure returns null and the card shows initials. */
+/**
+ * The organiser's own picture of every player in the official list (scripts/photos), one sheet of squares for each set. Players on these
+ * sheets never get a picture from anywhere else. Others, from an uploaded list, are looked up while the app runs. Any failure returns null
+ * and the card shows initials.
+ */
+declare const __PHOTOS__: { side: number; gap: number; sheets: Record<string, [count: number, version: string]>; who: Record<string, [set: string, place: number]> }
+
 export interface Photo { src: string; crop: Crop | null; w: number; h: number; credit?: { text: string; url: string } }
-/** The player box is 128 by 152. */
-export const RATIO = 128 / 152
+/** The player box is a square. */
+export const RATIO = 1
 const API = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&maxage=86400&smaxage=86400&', FILES = 'https://upload.wikimedia.org/'
 const PEOPLE: Record<string, string> = { India: 'Indian', Australia: 'Australian', England: 'English', 'New Zealand': 'New Zealand', 'South Africa': 'South African', 'Sri Lanka': 'Sri Lankan', Afghanistan: 'Afghan', Bangladesh: 'Bangladeshi', 'West Indies': 'West Indian', Zimbabwe: 'Zimbabwean', Ireland: 'Irish', USA: 'American' }
 
@@ -46,7 +52,20 @@ async function wikipedia(p: PlayerInfo): Promise<Photo | null> {
   const crop = portrait(detect(grey, cw, ch).map(f => ({ x: f.x / k, y: f.y / k, size: f.size / k, score: f.score })), w, h, RATIO)
   return crop && { src: g.thumbnail!.source, crop, w, h, credit: { text: `Photo: ${by || 'Wikimedia Commons'}, ${lic}, cropped`, url: m.descriptionurl } }
 }
+const sheets = new URL(EMBED ? 'photos/' : '/photos/', document.baseURI).href, unpacked = new Map<string, string>()
+/** Where a set's sheet is. The standalone file carries them inside itself. */
+function sheet(set: string): string {
+  let u = unpacked.get(set); if (u) return u
+  const raw = packed(set + '.webp'); u = raw ? URL.createObjectURL(new Blob([raw], { type: 'image/webp' })) : `${sheets}${set}.webp?v=${__PHOTOS__.sheets[set]![1]}`
+  unpacked.set(set, u); return u
+}
+async function given([set, place]: [string, number]): Promise<Photo> {
+  const src = sheet(set), i = await image(src, false), { side, gap } = __PHOTOS__
+  return { src, crop: { x: place * (side + gap), y: 0, w: side, h: side }, w: i.naturalWidth, h: i.naturalHeight }
+}
 async function look(p: PlayerInfo): Promise<Photo | null> {
+  const mine = __PHOTOS__.who[slug(p.name)]; if (mine) return given(mine)
+  if (EMBED && !PACKED) return null // the preview page may not load anything from other sites
   const t = await template()
   if (t) try { const src = t.replaceAll('{slug}', slug(p.name)).replaceAll('{name}', encodeURIComponent(p.name)), i = await image(src, false); return { src, crop: null, w: i.naturalWidth, h: i.naturalHeight } } catch { /* not there: try Wikipedia */ }
   return wikipedia(p)
@@ -54,7 +73,6 @@ async function look(p: PlayerInfo): Promise<Photo | null> {
 const seen = new Map<string, Promise<Photo | null>>()
 /** One lookup per player per visit. A dropped connection is not remembered, so the next showing tries again. */
 export function photoOf(p: PlayerInfo): Promise<Photo | null> {
-  if (EMBED && !PACKED) return Promise.resolve(null) // the preview page may not load anything from other sites
   const k = [p.name, p.country, p.age].join('|'); let r = seen.get(k)
   if (!r) { r = look(p).catch(() => { seen.delete(k); return null }); seen.set(k, r) }
   return r

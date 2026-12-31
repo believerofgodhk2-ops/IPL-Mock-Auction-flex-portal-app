@@ -59,6 +59,8 @@ export interface Accel {
   list: string[]; cursor: number; savedAt: number; retry: string[]
 }
 export interface AiPlan { max: number; nextAt: number; out: boolean; reason: string; held: number; bids: number; /** Holding back for the closing calls: strikes when this many milliseconds are left. */ lurk?: number; /** Stopping to talk it over before answering. */ huddle?: boolean; /** How often it has done that, and how close to its limit the last time. */ talks?: number; talkAt?: number; /** Only bidding to make a rival pay more. */ bluff?: boolean; /** What it could be tempted to at the last moment, when its own limit is below the base price. */ tempt?: number }
+/** One player, or a whole set. `on` means the set has started. */
+export interface Up { pid?: string; set?: string; on?: boolean }
 export interface AuctionState {
   v: 1; config: Config; phase: Phase; paused: boolean; pauseReason: string
   clock: number; seq: number; nav: number; rng: number
@@ -69,6 +71,7 @@ export interface AuctionState {
   plans: Partial<Record<TeamId, AiPlan>>; missed: Partial<Record<TeamId, Partial<Record<RoleCode, string>>>>
   startedWall: number; endedWall: number; quit: boolean; /** The message chosen when the auction ended. */ closing?: Closing
   /** Set of the last regular lot, and whether the host has jumped to a set by hand. */ markSet?: string; jumped?: boolean
+  /** What the host has brought forward, soonest first. It is auctioned before the current set carries on. */ up?: Up[]
   /** The opening welcome: the versions chosen, the passage being spoken, and how long until the next. */ welcome?: { picks: number[]; part: number; left: number }
   /** The auctioneer's latest lines (caller.ts). */ say?: Say[]
 }
@@ -83,6 +86,8 @@ export type Intent =
   | { t: 'nextPlayer'; nav: number; confirm?: boolean } | { t: 'nextSet'; nav: number; confirm?: boolean }
   | { t: 'selectSet'; nav: number; set: string; confirm?: boolean } | { t: 'selectPlayer'; nav: number; pid: string; confirm?: boolean }
   | { t: 'prep'; nav: number; confirm?: boolean }
+  /** Puts a player, or every player left in a set, next. The auction then returns to the set it was in. `takeBack` undoes that. */
+  | { t: 'bringUp' | 'takeBack'; pid?: string; set?: string }
   | { t: 'nominate'; pid: string } | { t: 'unnominate'; pid: string }
   | { t: 'accept'; pid: string } | { t: 'reject'; pid: string }
   | { t: 'accelAdd'; pids: string[] } | { t: 'accelRemove'; pid: string } | { t: 'accelOrder'; list: string[] }

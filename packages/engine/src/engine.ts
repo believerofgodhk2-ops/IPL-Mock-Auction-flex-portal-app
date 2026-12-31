@@ -271,12 +271,50 @@ export class Auction {
     const s = this.s
     if (this.everyoneFull()) return this.finish('All squads are full')
     if (s.accel.stage === 'live') return this.openNextAccel()
+    if (this.openBroughtUp()) return
     for (let i = s.setIdx; i < s.sets.length; i++) {
       const pid = s.order[s.sets[i]!]!.find(id => s.players[id]!.status === 'pending')
       if (pid) { if (i !== s.setIdx) { s.setIdx = i; this.log('info', `Set ${s.sets[i]} begins`) } return this.openLot(pid, 'main', false, this.markOf(pid, true)) }
     }
     this.enterPrep()
     this.log('info', 'All sets complete. Nominate players for the acceleration round.')
+  }
+  /**
+   * Players and sets the host brought forward come first. The current set keeps its place meanwhile, so the auction returns to it by itself.
+   * A set that has started stays at the front until its players run out.
+   */
+  private openBroughtUp(): boolean {
+    const s = this.s, home = s.sets[s.setIdx]!, waits = (id: string) => ['pending', 'skipped'].includes(s.players[id]!.status)
+    while (s.up?.length) {
+      const x = s.up[0]!
+      if (x.pid) {
+        s.up.shift(); if (!waits(x.pid)) continue
+        this.openLot(x.pid, 'main', false, this.info(x.pid).set === home ? this.markOf(x.pid, false) : undefined); return true
+      }
+      const all = s.order[x.set!]!, first = !x.on
+      if (first) { x.on = true; for (const id of all) if (s.players[id]!.status === 'skipped') s.players[id]!.status = 'pending'; this.log('info', `Set ${x.set} brought forward`) }
+      const pid = all.find(id => s.players[id]!.status === 'pending')
+      if (!pid) { s.up.shift(); this.log('info', `Back to set ${home}`); continue }
+      const m: Mark = { ...(first && !all.some(id => ['sold', 'unsold'].includes(s.players[id]!.status)) && { first: true }), ...(!all.some(id => id !== pid && s.players[id]!.status === 'pending') && { last: true }) }
+      this.openLot(pid, 'main', false, Object.keys(m).length ? m : undefined); return true
+    }
+    delete s.up; return false
+  }
+  private bringUp(a: Actor, pid?: string, set?: string): Outcome {
+    const s = this.s, home = s.sets[s.setIdx]!, waits = (id: string) => ['pending', 'skipped'].includes(s.players[id]!.status), up = s.up ?? []
+    if (pid ? !s.players[pid] : !s.order[set!]) return no(pid ? 'Unknown player.' : 'Unknown set.')
+    if (pid) {
+      if (s.players[pid]!.status === 'live') return no('That player is already on the block.')
+      if (!waits(pid)) return no('That player is not available to auction now.')
+      if (up.some(x => x.pid === pid)) return no(`${this.info(pid).name} is already up next.`)
+    } else {
+      if (up.some(x => x.set === set)) return no(`${set} is already up next.`)
+      if (set === home) return no(up.some(x => x.on) ? `The auction returns to ${set} by itself.` : `${set} is the current set.`)
+      if (!s.order[set!]!.some(waits)) return no(`No players are left to auction in ${set}.`)
+    }
+    // After anything else waiting its turn, but ahead of a brought-forward set that is already running.
+    const at = up.findIndex(x => x.on); up.splice(at < 0 ? up.length : at, 0, pid ? { pid } : { set: set! }); s.up = up
+    this.host(a, pid ? 'Player brought up next' : 'Set brought up next', pid ? this.info(pid).name : set!); return OK
   }
   /** First or last of the set, and whether the last set starts here. Once the host has jumped to a set by hand, the last set is not announced. */
   private markOf(pid: string, inOrder: boolean): Mark | undefined {
@@ -297,7 +335,7 @@ export class Auction {
   }
   private finish(why: string) {
     const s = this.s
-    this.shelve(); s.phase = 'ended'; s.paused = false; s.nav++; s.endedWall = this.wall()
+    this.shelve(); delete s.up; s.phase = 'ended'; s.paused = false; s.nav++; s.endedWall = this.wall()
     s.closing = closingOf(s, Object.keys(s.players).filter(id => s.players[id]!.status !== 'sold').map(id => this.info(id).base), this.scout.median)
     if (s.accel.stage === 'live') s.accel.stage = 'done'
     this.log('info', `Auction complete. ${why}.`); this.audit('Auction', 'Ended', why)
@@ -306,7 +344,7 @@ export class Auction {
   // ---- acceleration round ----
   eligible(pid: string) { const p = this.s.players[pid]; return !!p && !p.accelUsed && (p.status === 'unsold' || p.status === 'pending' || p.status === 'skipped') }
   private enterPrep() {
-    const s = this.s
+    const s = this.s; delete s.up
     this.shelve(); s.phase = 'prep'; s.paused = false; s.nav++
     if (s.accel.stage === 'none') s.accel.stage = 'draft'
     for (const id of TEAM_IDS) {
@@ -399,11 +437,12 @@ export class Auction {
         if (!live) return no('There is no current set.')
         if (s.accel.stage === 'live') return no('Sets are not used in the acceleration round.')
         if (s.phase === 'open' && !i.confirm) return ask('Leave this set? The open lot is dropped and remaining players stay available.')
-        const code = s.sets[s.setIdx]!
+        const on = s.up?.findIndex(x => x.on) ?? -1, code = on < 0 ? s.sets[s.setIdx]! : s.up![on]!.set!
         this.shelve()
         for (const id of s.order[code]!) if (s.players[id]!.status === 'pending') s.players[id]!.status = 'skipped'
         this.host(a, 'Next set', `Left ${code}`); s.paused = false
-        if (s.setIdx < s.sets.length - 1) s.setIdx++
+        if (on >= 0) s.up!.splice(on, 1) // leaves only the set that was brought forward
+        else if (s.setIdx < s.sets.length - 1) s.setIdx++
         this.openNext(); return OK
       }
       case 'selectSet': {
@@ -414,7 +453,7 @@ export class Auction {
         const waiting = s.order[i.set]!.filter(id => ['pending', 'skipped'].includes(s.players[id]!.status))
         if (!waiting.length && !(s.phase === 'open' && s.lot!.set === i.set)) return no(`No players are left to auction in ${i.set}.`)
         if (s.phase === 'open' && !i.confirm) return ask(`Move to ${i.set}? The open lot is dropped and its player stays available.`)
-        this.shelve(); if (idx !== s.setIdx) { s.jumped = true; delete s.markSet } s.setIdx = idx; s.paused = false
+        this.shelve(); delete s.up; if (idx !== s.setIdx) { s.jumped = true; delete s.markSet } s.setIdx = idx; s.paused = false
         for (const id of s.order[i.set]!) if (s.players[id]!.status === 'skipped') s.players[id]!.status = 'pending'
         if (s.accel.stage === 'final') s.accel.stage = 'draft'
         this.host(a, 'Set selected', i.set); this.openNext(); return OK
@@ -431,6 +470,14 @@ export class Auction {
         this.shelve(accel ? 'skipped' : 'pending'); s.paused = false
         if (!accel) { const idx = s.sets.indexOf(this.info(i.pid).set); if (idx !== s.setIdx) s.jumped = true; s.setIdx = idx }
         this.host(a, 'Player selected', this.info(i.pid).name); this.openLot(i.pid, accel ? 'accel' : 'main', false, accel ? undefined : this.markOf(i.pid, false)); return OK
+      }
+      case 'bringUp': case 'takeBack': {
+        if (!live) return no('Start the auction first.')
+        if (s.accel.stage === 'live') return no('Sets are not used in the acceleration round.')
+        if (!i.pid === !i.set) return no('Choose a player or a set.')
+        if (i.t === 'bringUp') return this.bringUp(a, i.pid, i.set)
+        const at = s.up?.findIndex(x => (i.pid ? x.pid === i.pid : x.set === i.set)) ?? -1; if (at < 0) return no('That is no longer up next.')
+        s.up!.splice(at, 1); if (!s.up!.length) delete s.up; this.host(a, 'Taken off up next', i.pid ? this.info(i.pid).name : i.set!); return OK
       }
       case 'prep':
         if (!live) return no(s.phase === 'prep' ? 'Preparation is already open.' : 'Start the auction first.')

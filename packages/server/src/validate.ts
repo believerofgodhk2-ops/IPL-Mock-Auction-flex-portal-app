@@ -15,7 +15,7 @@ const NAV: Record<string, (o: O) => boolean> = {
   selectSet: o => setCode(o.set), selectPlayer: o => id(o.pid),
 }
 const FREE: Record<string, (o: O) => boolean> = {
-  bid: o => int(o.lot, 1) && int(o.price, 1, 100_000), pass: o => int(o.lot, 1), start: o => o.welcome === undefined || welcomeOk(o.welcome), skipWelcome: () => true, pause: () => true, resume: () => true, quit: () => true,
+  bid: o => int(o.lot, 1) && int(o.price, 1, 100_000), pass: o => int(o.lot, 1), start: o => o.welcome === undefined || welcomeOk(o.welcome), skipWelcome: () => true, bringUp: o => (o.pid === undefined ? setCode(o.set) : id(o.pid) && o.set === undefined), takeBack: o => (o.pid === undefined ? setCode(o.set) : id(o.pid) && o.set === undefined), pause: () => true, resume: () => true, quit: () => true,
   nominate: o => id(o.pid), unnominate: o => id(o.pid), accept: o => id(o.pid), reject: o => id(o.pid),
   accelAdd: o => ids(o.pids), accelRemove: o => id(o.pid), accelOrder: o => ids(o.list), accelSave: () => true, finalise: () => true, reopen: () => true, accelStart: () => true,
   purse: o => isTeam(o.team) && int(o.lakh, 0, 100_000), purseAll: o => int(o.lakh, 0, 100_000), speed: o => int(o.speed, 1, 15), seconds: o => int(o.seconds, 5, 30),
