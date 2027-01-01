@@ -34,9 +34,9 @@ Set `ANDROID_KEYSTORE` (full path), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_AL
 
 Tapping any link to the portal opens the installed app instead of the browser, the home page included. If the app is already open, the home page link only brings it forward, so an auction is not interrupted. Without the app, the link opens in the browser. Links to `/install` and `/download/` go on to the browser, because that is where the app is updated. Three things have to match:
 
-1. **The app file has this feature.** Version 3.1.0 of 27 December 2026 does not, and it also has the old logo and the old look. Any release built from this code has it. People install it over the old one.
+1. **The app file has this feature.** Version 3.1.0 of 27 December 2026 does not, and it also has the old logo and the old look. Any release built from this code has it. The key of 3.1.0 is lost, so newer apps have a new key from January 2027. Android refuses them over 3.1.0: people remove the old app once, which also deletes the auctions saved in it. Later versions install over each other.
 2. **The address.** Set `VITE_SERVER_URL` for the Android build as well as the web build. The app only takes links to that address.
-3. **The key.** The server publishes `/.well-known/assetlinks.json`, which Android checks when the app is installed. It already names the key of the published app, `D6:1C:52:B8…58:1F`. For another key, set `ANDROID_CERT_SHA256` on the server. Read a fingerprint with `keytool -list -v -keystore release.jks -alias auction`. If Google Play signs the app, use the one in Play Console. Separate several with commas.
+3. **The key.** The server publishes `/.well-known/assetlinks.json`, which Android checks when the app is installed. It already names the key of the published app, `A3:30:C6:9A…50:BE`. For another key, set `ANDROID_CERT_SHA256` on the server. Read a fingerprint with `keytool -list -v -keystore release.jks -alias auction`. If Google Play signs the app, use the one in Play Console. Separate several with commas.
 
 The copy that Chrome installs (Add to Home screen) cannot be confirmed this way, so newer Android versions may open the browser first. Open supported links in its App info settings turns that off. The app file is the sure way.
 
@@ -48,7 +48,7 @@ If you already published an app with another ID, change `appId` in `capacitor.co
 
 The website offers `downloads/IPL-2027-Mock-Auction.apk`. Every build writes `build.json` with a stamp that changes when the portal changes, and the app carries the same file. The server compares the two at `/api/app`. If the app file is an older portal, the install page holds it back and leads with the browser version, which is always the newest.
 
-`.github/workflows/android-release.yml` renews the app file by itself. After every change on `main` it builds the app, gives it a higher `versionCode`, signs it, checks the key, the links and the stamp, and commits it to `downloads/`. It needs four repository secrets, made from the key that signed the app people already have:
+`.github/workflows/android-release.yml` renews the app file by itself. After every change on `main` it builds the app, gives it a higher `versionCode`, signs it, checks the key, the links and the stamp, and commits it to `downloads/`. It needs four repository secrets, made from the signing key. Keep a copy of the key file somewhere safe, because GitHub never shows a secret again:
 
 | Secret | Value |
 | --- | --- |
