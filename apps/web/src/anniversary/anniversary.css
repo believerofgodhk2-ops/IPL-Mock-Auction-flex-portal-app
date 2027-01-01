@@ -194,6 +194,15 @@ main>.modes{gap:14px}.modes>article+article,.modes .mode-opts+article{border-top
 #intro .beam{visibility:hidden}
 #intro .dark{position:absolute;inset:0;background:#040836;opacity:.72}
 #intro canvas{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+.bulbs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.go .bulbs{z-index:3}
+.near{transform:translate(calc(var(--side)*var(--in,0px)),var(--down2,0px))}
+.far{transform:translateY(var(--down,0px))}
+.frame,.bulb{opacity:0}
+.go .frame{animation:framein 1.3s both linear}
+.go .bulb{animation:bulb .2s calc(var(--l) + var(--t)) both}
+@keyframes framein{from{opacity:0}to{opacity:.9}}
+@keyframes bulb{0%{opacity:0}18%{opacity:1}34%{opacity:.35}60%,100%{opacity:1}}
 .gate,.show{position:relative;z-index:2;display:grid;justify-items:center;padding:20px;width:min(100%,1100px)}
 .gate{gap:16px}
 .gate svg{width:min(250px,52vw);height:auto}
@@ -215,7 +224,7 @@ main>.modes{gap:14px}.modes>article+article,.modes .mode-opts+article{border-top
 .flash{position:absolute;inset:0;z-index:5;background:#fff8e0;opacity:0;pointer-events:none}
 .go .gate{animation:gout .22s forwards;pointer-events:none}
 .go .show{visibility:visible}
-.go .dark{animation:dout .5s calc(var(--l) + .2s) forwards}
+.go .dark{animation:dout 1s calc(var(--l) + .1s) forwards}
 .go .beam{animation:lamp .28s calc(var(--l) + var(--d)) step-end forwards}
 .go .gav{animation:swing .5s calc(var(--l) + .8s) both cubic-bezier(.7,0,.9,.4),gone .25s calc(var(--l) + 1.35s) forwards}
 .go .wave{animation:wave .9s calc(var(--l) + 1.25s) var(--e)}

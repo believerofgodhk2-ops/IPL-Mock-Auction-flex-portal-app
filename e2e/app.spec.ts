@@ -619,6 +619,35 @@ test('welcome: the five dashes stand in the middle, the setup page is one column
   await page.getByRole('button', { name: 'Go to the briefing' }).click(); await clear('Before the auction'); await go(page); await expect(hall(page)).toBeVisible()
   expect(await hall(page).evaluate(w => { const i = [...w.querySelectorAll('.steps i')].map(e => e.getBoundingClientRect()), q = w.getBoundingClientRect(); return Math.abs((i[0]!.left + i[i.length - 1]!.right) / 2 - (q.left + q.right) / 2) })).toBeLessThan(1.5)
 })
+test('intro: fifteen bulbs in each floodlight come on one by one in a new order every time, all lit before the hammer, and both sides show on a phone @phone', async ({ browser }) => {
+  test.setTimeout(90_000) // without a graphics card, Safari's engine draws the whole opening slowly at iPad size
+  const seen: string[] = []
+  for (let n = 0; n < 2; n++) {
+    const c = await browser.newContext({ viewport: test.info().project.use.viewport ?? null }), p = await c.newPage(), errors: string[] = []; p.on('pageerror', e => errors.push(e.message)); await p.goto('/'); await expect(p.locator('.bank')).toHaveCount(4)
+    const r = await p.evaluate(() => [...document.querySelectorAll('.bank')].map(g => { const b = [...g.querySelectorAll<SVGElement>('.bulb')], t = b.map(e => parseFloat(e.style.getPropertyValue('--t'))), q = g.querySelector('.frame')!.getBoundingClientRect(); return { spots: b.map(e => e.lastElementChild!.getAttribute('cx') + ',' + e.lastElementChild!.getAttribute('cy')), t, shown: q.left >= 0 && q.right <= innerWidth && q.top >= 0 } }))
+    for (const g of r) { expect(new Set(g.spots).size).toBe(15); expect(g.t.filter(x => x < 0)).toHaveLength(2); expect([...g.t].sort((a, b) => a - b)).toEqual(g.t); expect(Math.max(...g.t) + .2).toBeLessThan(1.25) }
+    expect(r.filter(g => g.shown).length, 'lights in the picture').toBeGreaterThanOrEqual(2); expect(new Set(r.map(g => g.spots.join(' '))).size).toBe(4); seen.push(JSON.stringify(r.map(g => g.spots)))
+    await p.getByRole('button', { name: 'Enter without sound' }).click(); await expect(p.locator('#intro')).toHaveCount(0, { timeout: 30_000 }); expect(errors).toEqual([]); await c.close()
+  }
+  expect(seen[0]).not.toBe(seen[1])
+})
+test('intro: every floodlight in the picture is whole, however wide and low the window', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: test.info().project.use.viewport ?? null })).newPage() // the shared page closes the opening by itself
+  for (const [w, h] of [[1920, 900], [1366, 620], [844, 390], [2560, 900], [1280, 720], [390, 844]] as const) {
+    await page.setViewportSize({ width: w, height: h }); await page.goto('about:blank'); await page.goto('/'); await expect(page.locator('.bank')).toHaveCount(4)
+    const r = await page.locator('.bank .frame').evaluateAll(f => f.map(e => { const q = e.getBoundingClientRect(); return { top: q.top, in: q.right > 0 && q.left < innerWidth, whole: q.left >= 0 && q.right <= innerWidth } }))
+    expect(r.filter(x => x.whole).length, `${w}x${h}`).toBeGreaterThanOrEqual(2); for (const x of r.filter(x => x.in)) { expect(x.top, `${w}x${h}`).toBeGreaterThan(0); expect(x.whole, `${w}x${h}`).toBe(true) }
+  }
+})
+test('intro: it plays again on the home page after a while away or an update, and not on a plain refresh @phone', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: test.info().project.use.viewport ?? null })).newPage() // the shared page closes the opening by itself
+  const box = page.locator('#intro'); await page.goto('/'); await expect(box).toBeVisible(); await page.keyboard.press('Escape'); await expect(box).toHaveCount(0)
+  await page.reload(); await expect(page.locator('.modes').first()).toBeVisible(); await expect(box).toHaveCount(0)
+  // Leaving writes the time, so the next page sets it fifteen seconds back before the portal reads it
+  await page.addInitScript(() => { if (localStorage.getItem('away')) sessionStorage.setItem('auction:left', String(Date.now() - 15_000)) })
+  await page.evaluate(() => localStorage.setItem('away', '1')); await page.reload(); await expect(box).toBeVisible(); await page.keyboard.press('Escape'); await page.evaluate(() => localStorage.removeItem('away'))
+  await page.reload(); await expect(box).toHaveCount(0); await page.evaluate(() => sessionStorage.setItem('auction:in', 'an older build')); await page.reload(); await expect(box).toBeVisible()
+})
 test('welcome: every version of every passage is used before one comes round again', async ({ page }) => {
   test.setTimeout(120_000); await listen(page); const heard: string[] = [], texts: string[] = []
   for (let i = 0; i < 11; i++) { await briefing(page); await go(page); await expect(hall(page)).toBeVisible(); const t = await page.locator('.caption p').innerText(); texts.push(t); heard.push(await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => /welcome/.test(k))!)!)); await page.getByRole('button', { name: 'Skip welcome' }).click() }
