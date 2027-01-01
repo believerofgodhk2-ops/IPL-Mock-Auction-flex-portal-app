@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { introTime, money, ROLE_NAMES, TEAM_IDS, type PlayerInfo, type TeamId, type View } from '@auction/engine'
 import { toTop, useKept } from '../lib/keep.ts'
 import { sound } from '../lib/sound.ts'
+import { holding, tension } from '../lib/tension.ts'
 import { Btn, Crest, Dialog, roleClass, roleLabel, rolesText, secondary, useAct, useSession } from '../ui/ui.tsx'
 import { Commentary, CommentaryToggle } from '../ui/commentary.tsx'
 import { Finale } from '../ui/finale.tsx'
@@ -50,6 +51,10 @@ export function Announcer() {
   useEffect(() => { if (human && pass.lot === lot?.no) setP(`${snap.teams[pass.team!].name} passes`) }, [pass?.n])
   useEffect(() => { if (last) setL(last.outcome === 'SOLD' ? `Sold. ${last.name} to ${snap.teams[last.team!].name} for ${money(last.price)}.` : `Unsold. ${last.name}.`) }, [last?.lot, last?.outcome])
   useEffect(() => { let was = 99; const t = setInterval(() => { const x = Math.ceil(s.remaining() / 1000); for (const m of [10, 5]) if (was > m && x <= m && x > 0 && was < 99) setP(`${m} seconds left`); was = x || 99 }, 250); return () => clearInterval(t) }, [s])
+  // The music for the pause while a franchise makes up its mind.
+  const hold = holding(snap.view), bids = useRef({ no: 0, n: 0 })
+  useEffect(() => { const was = bids.current, no = lot?.no ?? 0, n = lot?.bidCount ?? 0; bids.current = { no, n }; tension.follow(hold, no === was.no && n > was.n) }, [hold, lot?.no, lot?.bidCount, lot?.thinking])
+  useEffect(() => { tension.ready() }, [lot?.no]); useEffect(() => () => tension.stop(), [])
   return <><div className="sr" aria-live="polite">{polite}</div><div className="sr" aria-live="assertive">{loud}</div></>
 }
 

@@ -8,9 +8,11 @@
 .brand i{font-size:24px;color:#fff}
 .anniv b{font-size:clamp(26px,2.75vw,40px)}
 .anniv em{font-style:normal;font-size:1.42em;line-height:.8}
-.top>.hl{position:absolute;bottom:4px;width:92px;height:92px;pointer-events:none}
-.hl.l{left:calc(50% - 450px)}.hl.r{right:calc(50% - 450px)}
-@media(max-width:1500px){.hl{display:none}}
+/* A floodlight stands in the middle of the gap on each side of the anniversary logo, on every page. */
+.top .hl{flex:none;width:var(--hl,120px);height:calc(var(--head) - 12px);align-self:flex-end;margin:0 auto;pointer-events:none;filter:drop-shadow(0 0 7px #ffffffd9) drop-shadow(0 0 22px #cfdcffb3)}
+.top .status{align-self:stretch}.top .status>:not(.hl){align-self:center}.top .brand{align-self:stretch}.top .brand>:not(.hl){align-self:center}
+@media(min-width:1251px){.top .brand>span{flex:none;white-space:nowrap}}
+@media(max-width:1600px){.top{--hl:112px}}@media(max-width:1480px){.top{--hl:86px}}@media(min-width:1251px) and (max-width:1340px){.top{--hl:60px}.top .brand{gap:10px}}@media(max-width:1250px){.top .hl{display:none}}
 
 /* Stadium lights and wickets in the page margins */
 .backdrop{background:radial-gradient(22% 52% at 0 6%,#7f94ff66,#0000),radial-gradient(22% 52% at 100% 6%,#7f94ff66,#0000),radial-gradient(44% 46% at 0 100%,#7a1f7a70,#0000),radial-gradient(44% 48% at 100% 92%,#8a1f6670,#0000),linear-gradient(165deg,#1b2080 0,#24176c 32%,#0f1760 60%,#0a0c3c 100%)}

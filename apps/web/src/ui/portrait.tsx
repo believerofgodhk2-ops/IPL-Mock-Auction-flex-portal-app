@@ -20,7 +20,7 @@ export function usePhoto(p: PlayerInfo | undefined): [Photo | null, () => void] 
 export function Portrait({ p, photo, fail }: { p: PlayerInfo; photo: Photo | null; fail: () => void }) {
   const c = photo?.crop, pc = (n: number) => n * 100 + '%'
   return <div className={`photo ${roleClass(p)}${photo ? ' has' : ''}`} aria-hidden={photo ? undefined : true}><span aria-hidden="true">{initials(p.name)}</span>
-    {photo && <img key={photo.src} src={photo.src} alt={`${p.name}, portrait`} crossOrigin={c ? 'anonymous' : undefined} referrerPolicy="no-referrer" onError={fail} className={c ? undefined : 'whole'}
+    {photo && <img key={photo.src} src={photo.src} alt={`${p.name}, portrait`} crossOrigin={photo.credit ? 'anonymous' : undefined} referrerPolicy="no-referrer" onError={fail} className={c ? undefined : 'whole'}
       style={c ? { width: pc(photo.w / c.w), height: pc(photo.h / c.h), left: pc(-c.x / c.w), top: pc(-c.y / c.h) } : undefined} />}</div>
 }
 export const Credit = ({ photo }: { photo: Photo | null }) => photo?.credit ? <a className="credit" href={photo.credit.url} target="_blank" rel="noreferrer" title={photo.credit.text}>{photo.credit.text}</a> : null

@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), ...(mode === 'single' ? [inline()] : [])],
   // The preview cannot download files, so the PDF library is left out of it.
   resolve: mode === 'single' ? { alias: [{ find: /^jspdf(-autotable)?$/, replacement: fileURLToPath(new URL('./src/lib/no-pdf.ts', import.meta.url)) }] } : {},
-  define: { __MUSIC__: readFileSync(new URL('./public/music/index.json', import.meta.url), 'utf8'), __VOICE_INDEX__: readFileSync(new URL('./public/commentary/index.json', import.meta.url), 'utf8') },
+  define: { __PHOTOS__: readFileSync(new URL('./public/photos/index.json', import.meta.url), 'utf8'), __MUSIC__: readFileSync(new URL('./public/music/index.json', import.meta.url), 'utf8'), __VOICE_INDEX__: readFileSync(new URL('./public/commentary/index.json', import.meta.url), 'utf8') },
   publicDir: mode === 'single' ? false : 'public',
   server: { proxy: { '/api': 'http://localhost:8787', '/ws': { target: 'ws://localhost:8787', ws: true } } },
   // The layouts use container queries and color-mix, so phones need iOS 16.2 or Chrome 111 (Android updates it through the Play Store).

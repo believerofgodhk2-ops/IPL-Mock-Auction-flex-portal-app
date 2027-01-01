@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -16,6 +18,25 @@ public class MainActivity extends BridgeActivity {
         fresh = savedInstanceState == null;
         super.onCreate(savedInstanceState);
         fresh = true;
+        bridge.getWebView().addJavascriptInterface(new Shell(), "AppShell");
+        // The page decides what Back does: close a window, go one page back, or ask before leaving. Without this, Back would close the app from any page.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                bridge.getWebView().evaluateJavascript("typeof appBack === 'function' ? (appBack(), 1) : 0", done -> {
+                    if (!"1".equals(done)) finish(); // the page has not loaded, so there is nothing to ask
+                });
+            }
+        });
+    }
+
+    /** What the page can ask of the app. Closing itself is all of it. */
+    private class Shell {
+
+        @JavascriptInterface
+        public void quit() {
+            runOnUiThread(() -> finishAndRemoveTask());
+        }
     }
 
     /** Capacitor also calls this once while starting, so it covers a link that starts the app and one tapped while it is open. */

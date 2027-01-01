@@ -110,7 +110,7 @@ main>.modes{border:0;gap:18px}
 .lot.is-sold{box-shadow:0 0 0 3px var(--good),0 0 80px #14935a}
 .lot.is-unsold{box-shadow:0 0 0 3px var(--bad),0 0 80px #b3203a}
 .lot-top{font:600 18px var(--disp);color:#dfe6ff}
-.photo{border-radius:12px;width:128px;height:152px;font-size:66px;box-shadow:inset 0 0 0 2px #ffffff59,inset 0 30px 40px -20px #ffffff4d,0 14px 26px -10px #000c}
+.photo{border-radius:12px;width:152px;height:152px;font-size:64px;box-shadow:inset 0 0 0 2px #ffffff59,inset 0 30px 40px -20px #ffffff4d,0 14px 26px -10px #000c}
 .who h1{font:700 clamp(38px,4.6vw,62px)/1 var(--disp);letter-spacing:0;text-shadow:0 3px 14px #0008}
 .nums dt{font-size:15px;color:#cfd8fb}
 .nums dd{font-size:28px;color:var(--gold2)}
@@ -239,7 +239,7 @@ main>.modes{gap:14px}.modes>article+article,.modes .mode-opts+article{border-top
 @media (prefers-reduced-motion:reduce){.gav,.wave,.flash{display:none}#intro.out{transform:none}}
 
 /* Player photo. It sits inside the same box as the initials (128 by 152, smaller on small cards), which stay underneath as the fallback. */
-.photo{position:relative;overflow:hidden;aspect-ratio:128/152;flex:none}
+.photo{position:relative;overflow:hidden;aspect-ratio:1;flex:none}
 .photo img{position:absolute;max-width:none;animation:photoin .25s}.photo img.whole{inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
 .photo.has::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px #ffffff59}
 @keyframes photoin{from{opacity:0}}

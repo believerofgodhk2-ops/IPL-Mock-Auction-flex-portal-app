@@ -18,23 +18,23 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
   const ref = useRef<HTMLDialogElement>(null), id = useId()
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
   return <dialog ref={ref} className={wide ? 'dlg wide' : 'dlg'} aria-labelledby={id} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => { if (e.target === ref.current) onClose() }}>
-    <div className="dlg-in"><header><h2 id={id}>{title}</h2><Btn kind="quiet" onClick={onClose} aria-label="Close">Close</Btn></header>{children}</div>
+    <div className="dlg-in"><header role="presentation"><h2 id={id}>{title}</h2><Btn kind="quiet" onClick={onClose} aria-label="Close">Close</Btn></header>{children}</div>
   </dialog>
 }
 
-interface Ui { toast(text: string, tone?: 'info' | 'bad' | 'good'): void; confirm(text: string, yes?: string): Promise<boolean> }
+interface Ui { toast(text: string, tone?: 'info' | 'bad' | 'good'): void; confirm(text: string, yes?: string, no?: string, title?: string): Promise<boolean> }
 const UiCtx = createContext<Ui>(null!)
 export const useUi = () => useContext(UiCtx)
 export function UiProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<{ id: number; text: string; tone: string }[]>([]), [q, setQ] = useState<{ text: string; yes: string; done: (v: boolean) => void } | null>(null), n = useRef(0)
+  const [toasts, setToasts] = useState<{ id: number; text: string; tone: string }[]>([]), [q, setQ] = useState<{ text: string; yes: string; no?: string; title?: string; done: (v: boolean) => void } | null>(null), n = useRef(0)
   const ui = useRef<Ui>({
     toast(text, tone = 'info') { const id = ++n.current; setToasts(t => [...t.filter(x => x.text !== text).slice(-2), { id, text, tone }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3800) },
-    confirm: (text, yes = 'Yes, continue') => new Promise(done => setQ({ text, yes, done })),
+    confirm: (text, yes = 'Yes, continue', no, title) => new Promise(done => setQ({ text, yes, no, title, done })),
   }).current
   const answer = (v: boolean) => { q?.done(v); setQ(null) }
   return <UiCtx.Provider value={ui}>{children}
     <div className="toasts" role="status">{toasts.map(t => <div key={t.id} className={`toast ${t.tone}`}>{t.text}</div>)}</div>
-    {q && <Dialog title="Please confirm" onClose={() => answer(false)}><p>{q.text}</p><div className="row end"><Btn onClick={() => answer(false)}>Cancel</Btn><Btn kind="gold" autoFocus onClick={() => answer(true)}>{q.yes}</Btn></div></Dialog>}
+    {q && <Dialog title={q.title ?? 'Please confirm'} onClose={() => answer(false)}><p>{q.text}</p><div className="row end"><Btn onClick={() => answer(false)}>{q.no ?? 'Cancel'}</Btn><Btn kind="gold" autoFocus onClick={() => answer(true)}>{q.yes}</Btn></div></Dialog>}
   </UiCtx.Provider>
 }
 

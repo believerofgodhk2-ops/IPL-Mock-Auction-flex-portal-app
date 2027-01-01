@@ -43,7 +43,7 @@ function PoolEditor({ rows, setRows }: { rows: DraftRow[]; setRows: (f: (r: Draf
 }
 
 export interface LocalStart { config: Config; team: TeamId | null; name: string; custom: PlayerInfo[] | null }
-export function Setup({ d, kind, query, go }: { d: OfficialData; kind: 'single' | 'host'; query: URLSearchParams; go: (p: string, s?: unknown) => void }) {
+export function Setup({ d, kind, query, go, back }: { d: OfficialData; kind: 'single' | 'host'; query: URLSearchParams; go: (p: string, s?: unknown) => void; back: () => void }) {
   const ui = useUi(), asked = query.get('team'), [team, setTeam] = useKept<TeamId | null>('team', asked === 'none' ? null : TEAM_IDS.find(t => t === asked) ?? 'CSK'), [picking, setPicking] = useKept('picking', kind === 'single' && asked !== 'none' && !TEAM_IDS.some(t => t === asked)), [pool, setPool] = useKept<'official' | 'custom'>('pool', query.get('pool') === 'custom' ? 'custom' : 'official'), [rows, setRows] = useKept<DraftRow[]>('rows', [])
   const [seconds, setSeconds] = useKept<Config['seconds']>('seconds', 30), [name, setName] = useKept('name', pref.get('name') ?? ''), [mode, setMode] = useKept<'open' | 'assigned'>('mode', 'open'), [wisher, setWisher] = useKept('wisher', false), [dup, setDup] = useKept('dup', false), [seed, setSeed] = useKept('seed', ''), [other, setOther] = useKept('other', false), last = useRef<TeamId>(team ?? 'CSK'), [pass, setPass] = useState(''), [needPass, setNeedPass] = useState(false), [busy, setBusy] = useState(false)
   useEffect(() => { if (kind === 'host') api<{ passcode: boolean }>('/api/config').then(c => setNeedPass(c.passcode)).catch(() => {}) }, [kind])
@@ -56,7 +56,7 @@ export function Setup({ d, kind, query, go }: { d: OfficialData; kind: 'single' 
     try { const r = await api<{ code: string; token: string }>('/api/rooms', { mode, name, team, wisher, seconds, allowDuplicate: dup, pool, passcode: pass, ...(seed && { seed: seedN }), ...(custom && { players: custom }) }); pref.set('seat:' + r.code, r.token); go('/room/' + r.code) } catch (e) { ui.toast((e as Error).message, 'bad') }
     setBusy(false)
   }
-  if (picking) return <main id="main" className="setup"><h1>Choose your franchise</h1><TeamChoice d={d} onPick={t => { setTeam(t); setPicking(false); scrollTo(0, 0) }} /><div className="row"><Btn onClick={() => go('/')}>Back</Btn></div></main>
+  if (picking) return <main id="main" className="setup"><h1>Choose your franchise</h1><TeamChoice d={d} onPick={t => { setTeam(t); setPicking(false); scrollTo(0, 0) }} /><div className="row"><Btn onClick={back}>Back</Btn></div></main>
   return <main id="main" className="setup"><h1>{kind === 'single' ? 'Set up your auction' : 'Host a room'}</h1>
     {kind === 'single' && <section><h2>Your part</h2><div className="opts" role="radiogroup" aria-label="Your part">
       <label><input type="radio" name="part" checked={!!team && !other} onChange={() => { setTeam(team ?? last.current); setOther(false) }} /><span><b>Play a franchise</b><small>You bid for one team and run the auction yourself. The AI plays the other nine.</small></span></label>
@@ -78,5 +78,5 @@ export function Setup({ d, kind, query, go }: { d: OfficialData; kind: 'single' 
       <label>Countdown<select value={seconds} onChange={e => setSeconds(Number(e.target.value) as Config['seconds'])}>{[30, 20, 15, 10, 5].map(s => <option key={s} value={s}>{s} seconds</option>)}</select></label>
       <label>Replay seed, optional<input inputMode="numeric" value={seed} onChange={e => setSeed(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="Same number, same AI behaviour" /></label>
       {needPass && <label>Host passcode<input type="password" value={pass} autoComplete="off" onChange={e => setPass(e.target.value)} /></label>}</div></section>
-    <div className="row end sticky"><Btn onClick={() => go('/')}>Back</Btn><Btn kind="gold" disabled={!ready} busy={busy} onClick={() => void start()}>{kind === 'single' ? 'Go to the briefing' : 'Create room'}</Btn></div></main>
+    <div className="row end sticky"><Btn onClick={back}>Back</Btn><Btn kind="gold" disabled={!ready} busy={busy} onClick={() => void start()}>{kind === 'single' ? 'Go to the briefing' : 'Create room'}</Btn></div></main>
 }
