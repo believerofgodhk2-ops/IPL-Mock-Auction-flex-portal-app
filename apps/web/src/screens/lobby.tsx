@@ -23,7 +23,11 @@ export function PurseEditor() {
 export function Invites() {
   const { s, snap } = useSession(), ui = useUi(), room = snap.room!, [link, setLink] = useState(''), [links, setLinks] = useState<Partial<Record<TeamId, string>>>({}), host = snap.me.host && !snap.me.auctioneer, seats = room.people.map(p => p.id + p.team).join()
   // Every team's link is ready as soon as the room opens, and is refreshed when seats change because that can retire a link.
-  useEffect(() => { if (!host || snap.conn !== 'online') return; let on = true; void Promise.all(TEAM_IDS.map(async t => [t, await s.ask({ t: 'invite', team: t })] as const)).then(r => { if (on) setLinks(Object.fromEntries(r.flatMap(([t, x]) => (x.ok && x.url ? [[t, x.url]] : [])))) }); return () => { on = false } }, [host, seats, snap.conn, s])
+  // People often join together, so it waits for the seats to settle and asks once: the server drops messages that come too fast.
+  const asked = useRef(false)
+  useEffect(() => { if (!host || snap.conn !== 'online') return; let on = true
+    const get = async (teams: readonly TeamId[], tries: number) => { asked.current = true; const r = await Promise.all(teams.map(async t => [t, await s.ask({ t: 'invite', team: t })] as const)); if (!on) return; setLinks(l => ({ ...l, ...Object.fromEntries(r.flatMap(([t, x]) => (x.ok && x.url ? [[t, x.url]] : []))) })); const left = r.filter(([, x]) => !x.ok).map(([t]) => t); if (left.length && tries) { await new Promise(ok => setTimeout(ok, 2000)); if (on) void get(left, tries - 1) } }
+    const wait = setTimeout(() => void get(TEAM_IDS, 3), asked.current ? 700 : 0); return () => { on = false; clearTimeout(wait) } }, [host, seats, snap.conn, s])
   const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); ui.toast('Link copied.', 'good') } catch { setLink(t) } }
   const renew = async (team: TeamId) => { const r = await s.ask({ t: 'invite', team, renew: true }); if (r.ok) { setLinks(l => ({ ...l, [team]: r.url! })); ui.toast(room.people.some(p => p.team === team) ? `New ${team} link ready. Whoever opens it takes the team over.` : `New ${team} link ready. The old one no longer works.`, 'good') } else ui.toast(r.error, 'bad') }
   const run = async (m: Parameters<typeof s.ask>[0]) => { const r = await s.ask(m); if (!r.ok) ui.toast(r.error, 'bad') }
