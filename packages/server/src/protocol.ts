@@ -1,6 +1,6 @@
 import type { Intent, Patch, PlayerInfo, Franchise, Records, TeamId, View, Mode } from '@auction/engine'
 export type Role = 'host' | 'player' | 'spectator' | 'auctioneer'
-export interface Person { id: string; name: string; role: Role; team: TeamId | null; online: boolean }
+export interface Person { id: string; name: string; role: Role; team: TeamId | null; online: boolean; /** The host chose the franchise, so only the host can change it. */ set?: boolean }
 /** The person the host has asked to run the auction, and whether their controls are on. The name is empty until they join. */
 export interface Desk { name: string; online: boolean; on: boolean }
 export interface RoomInfo { desk?: Desk; /** How many people can take part, the host included. Left out when franchises can be shared. */ max?: number; code: string; mode: Mode; people: Person[]; publicUrl: string; dataLabel: string; /** People watching through the viewer link. */ viewers: number; /** Some of them are on cached pages, so there may be more than can be counted. */ more?: boolean; /** The host has created a viewer link, so everyone taking part can share it. */ open?: boolean }

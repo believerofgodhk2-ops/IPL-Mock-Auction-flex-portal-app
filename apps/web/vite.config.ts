@@ -21,13 +21,16 @@ const inline = (): Plugin => ({
   },
 })
 /** Changes whenever the portal's own code does, so a page opened after an update is not mistaken for a refresh. */
-const stamp = () => { const h = createHash('sha1').update(readFileSync(new URL('./index.html', import.meta.url))), src = new URL('./src/', import.meta.url); for (const f of (readdirSync(src, { recursive: true }) as string[]).filter(f => /\.\w+$/.test(f)).sort()) h.update(readFileSync(new URL(f.replace(/\\/g, '/'), src))); return h.digest('hex').slice(0, 10) }
+const stamp = () => { const h = createHash('sha1').update(readFileSync(new URL('./index.html', import.meta.url))), dirs = ['./src/', './public/', '../../packages/engine/src/'].map(d => new URL(d, import.meta.url)); for (const src of dirs) for (const f of (readdirSync(src, { recursive: true }) as string[]).filter(f => /\.\w+$/.test(f)).map(f => f.replace(/\\/g, '/')).sort()) h.update(f).update(readFileSync(new URL(f, src))); return h.digest('hex').slice(0, 10) }
+const STAMP = stamp()
+/** Says which portal this build is. The Android app carries it too, so the website can tell whether the app file it offers is out of date. */
+const buildNote = () => ({ name: 'build-note', generateBundle(this: { emitFile(f: { type: 'asset'; fileName: string; source: string }): void }) { this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ stamp: STAMP, at: Date.now() }) }) } })
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), ...(mode === 'single' ? [inline()] : [])],
+  plugins: [react(), ...(mode === 'single' ? [inline()] : [buildNote()])],
   // The preview cannot download files, so the PDF library is left out of it.
   resolve: mode === 'single' ? { alias: [{ find: /^jspdf(-autotable)?$/, replacement: fileURLToPath(new URL('./src/lib/no-pdf.ts', import.meta.url)) }] } : {},
-  define: { __STAMP__: JSON.stringify(stamp()), __PHOTOS__: readFileSync(new URL('./public/photos/index.json', import.meta.url), 'utf8'), __MUSIC__: readFileSync(new URL('./public/music/index.json', import.meta.url), 'utf8'), __VOICE_INDEX__: readFileSync(new URL('./public/commentary/index.json', import.meta.url), 'utf8') },
+  define: { __STAMP__: JSON.stringify(STAMP), __PHOTOS__: readFileSync(new URL('./public/photos/index.json', import.meta.url), 'utf8'), __MUSIC__: readFileSync(new URL('./public/music/index.json', import.meta.url), 'utf8'), __VOICE_INDEX__: readFileSync(new URL('./public/commentary/index.json', import.meta.url), 'utf8') },
   publicDir: mode === 'single' ? false : 'public',
   server: { proxy: { '/api': 'http://localhost:8787', '/ws': { target: 'ws://localhost:8787', ws: true } } },
   // The layouts use container queries and color-mix, so phones need iOS 16.2 or Chrome 111 (Android updates it through the Play Store).

@@ -1,3 +1,4 @@
+import { appFile } from './appfile.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
@@ -49,6 +50,7 @@ export async function startServer(o: Options) {
   const okOrigin = (x?: string) => !x || allowed.has(x) || (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(x))
   const ip = (q: IncomingMessage) => (o.trustProxy && String(q.headers['x-forwarded-for'] ?? '').split(',').pop()?.trim()) || q.socket.remoteAddress || '?'
 
+  let offered: ReturnType<typeof appFile> | null = null // the files do not change while the server runs
   const json = (s: ServerResponse, code: number, body: unknown) => { s.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); s.end(JSON.stringify(body)) }
   const body = (q: IncomingMessage, limit = 1_000_000) => new Promise<Record<string, unknown>>((ok, bad) => {
     let n = 0; const parts: Buffer[] = []
@@ -60,6 +62,7 @@ export async function startServer(o: Options) {
 
   async function api(q: IncomingMessage, s: ServerResponse, path: string) {
     if (path === '/api/health') return json(s, 200, { ok: true, rooms: rooms.size, viewers: watching })
+    if (path === '/api/app') return json(s, 200, (offered ??= appFile(web)))
     if (path === '/api/config') return json(s, 200, { publicUrl, passcode: !!o.hostPasscode, photoUrl: photo })
     if (path === '/api/rooms' && q.method === 'POST') {
       if (!creates.take(ip(q))) return json(s, 429, { error: 'Too many rooms created. Wait a minute and try again.' })
@@ -142,7 +145,8 @@ export async function startServer(o: Options) {
         if (b.invite) {
           const c = tokens.verify(String(b.invite))
           if (!c || c.k !== 'invite' || c.r !== room.code || !isTeam(c.team)) return json(s, 403, { error: 'This invitation link is not valid for this room.' })
-          p = room.joinInvite(c.team as TeamId, c.v, String(b.name ?? ''))
+          const seat = tokens.verify(String(b.seat ?? '')), held = seat?.k === 'seat' && seat.r === room.code ? room.person(seat.p) : undefined
+          p = room.joinInvite(c.team as TeamId, c.v, String(b.name ?? ''), held && held.version === seat!.v ? held.id : undefined)
         } else p = room.join(String(b.name ?? ''), b.spectator === true)
         return typeof p === 'string' ? json(s, 403, { error: p }) : json(s, 200, { code: room.code, token: room.seatToken(p) })
       }

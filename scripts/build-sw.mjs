@@ -1,7 +1,7 @@
 // Writes dist/sw.js with a precache list of this exact build, so single player works offline straight after the first visit.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-const dir = new URL('../apps/web/dist/', import.meta.url), files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile() && !/\.(map|woff)$|^sw\.js$/.test(f.name) && !/\.mp3$|^old-browser\.html$/.test(f.name)).map(f => (f.parentPath + '/' + f.name).replace(/\\/g, '/').split('/dist/')[1].replace(/^\/+/, '')).sort()
+const dir = new URL('../apps/web/dist/', import.meta.url), files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile() && !/\.(map|woff)$|^sw\.js$/.test(f.name) && !/\.mp3$|^old-browser\.html$|^build\.json$/.test(f.name)).map(f => (f.parentPath + '/' + f.name).replace(/\\/g, '/').split('/dist/')[1].replace(/^\/+/, '')).sort()
 const hash = createHash('sha256'); for (const f of files) hash.update(f).update(readFileSync(new URL(f, dir)))
 writeFileSync(new URL('sw.js', dir), `const V='auction-${hash.digest('hex').slice(0, 12)}',F=${JSON.stringify(files.map(f => '/' + f))}
 addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F))))

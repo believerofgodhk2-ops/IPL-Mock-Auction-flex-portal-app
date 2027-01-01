@@ -14,7 +14,7 @@ afterEach(async () => { open.splice(0).forEach(w => w.terminate()); await srv?.s
 const post = async (path: string, body: object) => { const r = await fetch(`http://localhost:${srv!.port}${path}`, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...((await r.json()) as { code?: string; token?: string; error?: string }) } }
 
 class Client {
-  view!: View; msgs: ServerMsg[] = []; id = 0; ws: WebSocket; you!: { team: TeamId | null; role: string }; sizes: number[] = []; closed = 0
+  view!: View; msgs: ServerMsg[] = []; id = 0; ws: WebSocket; you!: { id: string; team: TeamId | null; role: string }; sizes: number[] = []; closed = 0
   constructor(token: string) {
     this.ws = new WebSocket(`ws://localhost:${srv!.port}/ws`); open.push(this.ws)
     this.ws.on('open', () => this.ws.send(JSON.stringify({ t: 'hello', token }))); this.ws.on('close', c => (this.closed = c)); this.ws.on('error', () => {})
@@ -75,15 +75,37 @@ describe('host-assigned lobby', () => {
     const j = await join_(code, { invite, name: 'Ravi' }); await j.c.until(() => j.c.you.team === 'RR'); expect((await j.c.ask({ t: 'claim', team: 'MI' })).error).toMatch(/host assigns/)
     await host.act({ t: 'start' }); await j.c.until(() => j.c.view.lot); expect((await j.c.bid()).ok).toBe(true)
     j.c.ws.close(); await host.until(() => host.msgs.some(m => m.t === 'room' && m.room.people.some(p => p.team === 'RR' && !p.online)))
-    const again = await join_(code, { invite }); expect(again.c.you.team).toBe('RR'); expect(again.c.view.teams.RR.controller).toBe('human')
+    expect((await join_(code, { invite, name: 'Meera' })).error).toMatch(/already has a player, Ravi/); const again = await join_(code, { invite, seat: j.token }); expect(again.c.you.team).toBe('RR'); expect(again.c.view.teams.RR.controller).toBe('human')
     const id = srv!.rooms.get(code)!.info().people.find(p => p.team === 'RR')!.id; await host.ask({ t: 'remove', person: id }); await again.c.until(() => again.c.closed === 4003); expect((await join_(code, { invite })).status).toBe(403)
     const plain = await join_(code); expect((await plain.c.act({ t: 'bid', lot: 1, price: 85 })).error).toMatch(/not assigned/)
   })
   it('team links never displace a seated player, and stop leading to someone who changed team', async () => {
     await boot(); const { code, host } = await room(), link = async (team: string) => new URL((await host.ask({ t: 'invite', team })).url!).searchParams.get('token')!, rr = await link('RR'), a = await join_(code); await a.c.ask({ t: 'claim', team: 'RR' })
     const no = await join_(code, { invite: rr }); expect(no.status).toBe(403); expect(no.error).toMatch(/already has a player/); await a.c.ask({ t: 'claim', team: 'DC' })
-    const b = await join_(code, { invite: rr }); expect(b.c.you.team).toBe('RR'); await b.c.ask({ t: 'claim', team: 'GT' }); const c = await join_(code, { invite: rr }); expect(c.c.you.team).toBe('RR'); await b.c.until(() => b.c.you.team === 'GT')
+    const b = await join_(code, { invite: rr }); expect(b.c.you.team).toBe('RR'); expect((await b.c.ask({ t: 'claim', team: 'GT' })).error).toMatch(/host chose RR/)
+    await host.ask({ t: 'assign', person: b.c.you.id, team: 'GT' }); await b.c.until(() => b.c.you.team === 'GT'); expect((await join_(code, { invite: rr })).status).toBe(403); const c = await join_(code, { invite: await link('RR') }); expect(c.c.you.team).toBe('RR')
     expect((await join_(code, { invite: await link('CSK') })).status).toBe(403)
+  })
+  it('a team link admits one person: the next is refused until the host presses New link, which moves the seat', async () => {
+    await boot(); const { code, host, token } = await room(), ask = async (renew = false) => new URL((await host.ask({ t: 'invite', team: 'MI', renew })).url!).searchParams.get('token')!, mi = await ask()
+    const a = await join_(code, { invite: mi, name: 'Asha' }); expect(a.c.you.team).toBe('MI'); const people = () => srv!.rooms.get(code)!.info().people.filter(p => p.team === 'MI')
+    for (const seat of [undefined, 'nonsense', token]) { const no = await join_(code, { invite: mi, name: 'Bala', seat }); expect(no.status).toBe(403); expect(no.error).toMatch(/MI already has a player, Asha/) }
+    expect(people().map(p => p.name)).toEqual(['Asha']); expect(a.c.closed).toBeFalsy()
+    // Asha's own phone may open it again, and the seat stays hers.
+    const back = await join_(code, { invite: mi, seat: a.token }); expect(back.c.you.id).toBe(a.c.you.id); await host.act({ t: 'start' })
+    const fresh = await ask(true); expect((await join_(code, { invite: mi, seat: undefined })).error).toMatch(/replaced or revoked/); expect(back.c.closed).toBeFalsy()
+    const b = await join_(code, { invite: fresh, name: 'Bala' }); expect(b.c.you).toMatchObject({ id: a.c.you.id, team: 'MI' }); await back.c.until(() => back.c.closed === 4003); expect(people().map(p => p.name)).toEqual(['Bala'])
+    expect((await join_(code, { invite: fresh, name: 'Chitra' })).status).toBe(403); expect((await join_(code, { invite: fresh, seat: a.token })).status).toBe(403)
+  })
+  it('a shared franchise takes everyone who has its link', async () => {
+    await boot(); const { code, host } = await room({ allowDuplicate: true }), invite = new URL((await host.ask({ t: 'invite', team: 'MI' })).url!).searchParams.get('token')!
+    const a = await join_(code, { invite, name: 'Asha' }), b = await join_(code, { invite, name: 'Bala' }); expect([a.c.you.team, b.c.you.team]).toEqual(['MI', 'MI']); expect(a.c.you.id).not.toBe(b.c.you.id); expect(a.c.closed).toBeFalsy()
+  })
+  it('players pick first and the host decides last', async () => {
+    await boot(); const { host, code } = await room(), a = await join_(code, { name: 'Asha' }), b = await join_(code, { name: 'Bala' }); expect((await a.c.ask({ t: 'claim', team: 'MI' })).ok).toBe(true); expect((await b.c.ask({ t: 'claim', team: 'MI' })).error).toMatch(/already taken/)
+    expect((await host.ask({ t: 'assign', person: b.c.you.id, team: 'MI' })).ok).toBe(true); await b.c.until(() => b.c.you.team === 'MI'); await a.c.until(() => a.c.you.team === null)
+    expect((await b.c.ask({ t: 'claim', team: null })).error).toMatch(/host chose MI/); expect((await a.c.ask({ t: 'claim', team: 'RR' })).ok).toBe(true); expect((await host.ask({ t: 'assign', person: a.c.you.id, team: 'CSK' })).error).toMatch(/already taken/)
+    await host.act({ t: 'start' }); expect((await host.ask({ t: 'assign', person: a.c.you.id, team: 'MI' })).error).toMatch(/already taken/)
   })
   it('rejects a link from another room and lets the host reassign', async () => {
     await boot(); const one = await room({ mode: 'assigned' }), two = await room({ mode: 'assigned' }), url = new URL((await one.host.ask({ t: 'invite', team: 'KKR' })).url!)

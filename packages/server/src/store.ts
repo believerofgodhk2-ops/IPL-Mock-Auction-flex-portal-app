@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import type { AuditEntry, AuctionState, PlayerInfo, Result } from '@auction/engine'
 import type { Role } from './protocol.ts'
 
-export interface SavedPerson { id: string; name: string; role: Role; team: string | null; version: number; lastId: number }
+export interface SavedPerson { id: string; name: string; role: Role; team: string | null; version: number; lastId: number; /** The host chose this person's franchise, so only the host can change it. */ set?: boolean }
 export interface SavedRoom { code: string; createdAt: number; state: AuctionState; pool: PlayerInfo[] | null; people: SavedPerson[]; invites: Record<string, { v: number; person: string | null }> }
 
 export class Store {
@@ -22,7 +22,9 @@ export class Store {
       CREATE TABLE IF NOT EXISTS results(room TEXT REFERENCES rooms(code) ON DELETE CASCADE, lot INTEGER, at INTEGER, player TEXT, name TEXT, set_code TEXT, round TEXT, outcome TEXT, team TEXT, price INTEGER, manual INTEGER, voided INTEGER, PRIMARY KEY(room,lot,at));
       CREATE TABLE IF NOT EXISTS bids(room TEXT REFERENCES rooms(code) ON DELETE CASCADE, seq INTEGER, lot INTEGER, at INTEGER, team TEXT, price INTEGER, by_kind TEXT, reason TEXT, PRIMARY KEY(room,seq));
       CREATE TABLE IF NOT EXISTS audit(room TEXT REFERENCES rooms(code) ON DELETE CASCADE, n INTEGER, at INTEGER, actor TEXT, action TEXT, detail TEXT, PRIMARY KEY(room,n));`)
+    this.column('participants', 'fixed', 'INTEGER DEFAULT 0') // rooms saved by an older version do not have it
   }
+  private column(table: string, name: string, type: string) { if (!(this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some(c => c.name === name)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`) }
   secret() {
     const r = this.db.prepare('SELECT v FROM settings WHERE k=?').get('secret') as { v: string } | undefined
     if (r) return r.v
@@ -39,8 +41,8 @@ export class Store {
   people(r: Pick<SavedRoom, 'code' | 'people' | 'invites'>) {
     this.tx(() => {
       this.db.prepare('DELETE FROM participants WHERE room=?').run(r.code); this.db.prepare('DELETE FROM invites WHERE room=?').run(r.code)
-      const a = this.db.prepare('INSERT INTO participants VALUES(?,?,?,?,?,?,?)'), b = this.db.prepare('INSERT INTO invites VALUES(?,?,?,?)')
-      for (const p of r.people) a.run(r.code, p.id, p.name, p.role, p.team, p.version, p.lastId)
+      const a = this.db.prepare('INSERT INTO participants(room,id,name,role,team,version,last_id,fixed) VALUES(?,?,?,?,?,?,?,?)'), b = this.db.prepare('INSERT INTO invites VALUES(?,?,?,?)')
+      for (const p of r.people) a.run(r.code, p.id, p.name, p.role, p.team, p.version, p.lastId, p.set ? 1 : 0)
       for (const [t, i] of Object.entries(r.invites)) b.run(r.code, t, i.v, i.person)
     })
   }
@@ -61,7 +63,7 @@ export class Store {
     const r = this.db.prepare('SELECT * FROM rooms WHERE code=?').get(code) as { created: number; state: string } | undefined
     if (!r) return null
     const pool = this.db.prepare('SELECT players FROM pools WHERE room=?').get(code) as { players: string } | undefined
-    const people = (this.db.prepare('SELECT * FROM participants WHERE room=?').all(code) as Record<string, unknown>[]).map(p => ({ id: p.id, name: p.name, role: p.role, team: p.team, version: p.version, lastId: p.last_id }) as SavedPerson)
+    const people = (this.db.prepare('SELECT * FROM participants WHERE room=?').all(code) as Record<string, unknown>[]).map(p => ({ id: p.id, name: p.name, role: p.role, team: p.team, version: p.version, lastId: p.last_id, ...(p.fixed ? { set: true } : {}) }) as SavedPerson)
     const invites = Object.fromEntries((this.db.prepare('SELECT * FROM invites WHERE room=?').all(code) as { team: string; version: number; person: string | null }[]).map(i => [i.team, { v: i.version, person: i.person }]))
     return { code, createdAt: r.created, state: JSON.parse(r.state), pool: pool ? JSON.parse(pool.players) : null, people, invites }
   }
