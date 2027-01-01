@@ -24,8 +24,13 @@ await expect(p.getByRole('button', { name: 'Select mode: Multiplayer' })).toBeVi
 const tap = async r => { await expect(r).toBeVisible(); await r.evaluate(e => e.click()) }
 await tap(p.getByRole('button', { name: 'Select mode: Single player' })); await tap(p.getByRole('button', { name: /Chennai Super Kings/ })); await tap(p.getByRole('button', { name: 'Go to the briefing' })); await tap(p.getByRole('button', { name: 'Start the auction' })); await tap(p.getByRole('button', { name: 'Skip welcome' }))
 await expect(p.getByRole('button', { name: /^Bid/ })).toBeEnabled({ timeout: 20_000 }); await p.evaluate(() => { document.querySelector('.bidbtn').click(); [...document.querySelectorAll('button')].find(b => b.textContent === 'Pause').click() }); await expect(p.getByText('Your Team')).toBeVisible(); await wait(500); shot('3-auction')
+// A virtual phone without a graphics card can take most of a minute to turn. If it never does, say whether the phone or only the page stayed put.
+const turned = f => p.waitForFunction(f, insets.w, { polling: 300, timeout: 90_000 }).catch(async e => {
+  shot('turn-failed'); console.log('phone:', sh('dumpsys window displays | grep -E "mCurrentRotation|mUserRotation|mDisplayRotation|cur=" | head -8; settings get system user_rotation; settings get system accelerometer_rotation').toString())
+  console.log('page:', await Promise.race([p.evaluate(() => [innerWidth, innerHeight, screen.width, screen.height, screen.orientation?.type, document.visibilityState]), wait(10_000).then(() => 'no answer')])); throw e
+})
 await wait(3000); if (!/KEEP_SCREEN_ON/.test(sh('dumpsys window windows'))) console.log('note: keep-screen-on flag not seen')
-sh('settings put system user_rotation 1'); await p.waitForFunction(w => innerWidth !== w, insets.w, { polling: 300 }); await wait(3000); shot('4-sideways'); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); sh('settings put system user_rotation 0'); await p.waitForFunction(w => innerWidth === w, insets.w, { polling: 300 }); await wait(3000)
+sh('settings put system user_rotation 1'); await turned(w => innerWidth !== w); await wait(3000); shot('4-sideways'); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); sh('settings put system user_rotation 0'); await turned(w => innerWidth === w); await wait(3000)
 // Turning the screen can freeze a virtual phone without a graphics card for several seconds.
 sh('input keyevent 4'); await expect(p.getByText('End the auction?')).toBeVisible({ timeout: 30_000 }); shot('5-back-button'); sh('input keyevent 4'); await expect(p.getByText('End the auction?')).toHaveCount(0, { timeout: 30_000 })
 const host = p.getByRole('region', { name: 'Host controls' }), show = host.getByRole('button', { name: 'Show', exact: true }); if (await show.isVisible()) await tap(show)
