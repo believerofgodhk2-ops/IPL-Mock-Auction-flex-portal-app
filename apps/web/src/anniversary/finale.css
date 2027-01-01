@@ -52,24 +52,24 @@
 @keyframes fx-unroll{from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}
 .v-kit .crest,.v-kit img{animation:fx-crestin .75s calc(var(--hit) + 1.2s) cubic-bezier(.2,1.6,.35,1) backwards}
 @keyframes fx-crestin{from{opacity:0;transform:scale(2.1) rotate(-12deg)}}
-.lot.is-sold{box-shadow:0 0 0 2px #0a1244b3,0 0 80px 6px color-mix(in srgb,var(--rim) 60%,#ffd977)}
+.lot.is-sold{box-shadow:0 0 0 2px #0c197bb3,0 0 80px 6px color-mix(in srgb,var(--rim) 60%,#ffd977)}
 
 /* ---- UNSOLD: the floodlights go out one by one, the shutters close in, the hammer comes down, and the word falls ---- */
-.verdict.unsold{animation:fx-dusk .8s ease-out;background:radial-gradient(ellipse 80% 90% at 50% 46%,#1d2547f2 0,#0b0f26f7 52%,#030510 100%)}
+.verdict.unsold{animation:fx-dusk .8s ease-out;background:radial-gradient(ellipse 80% 90% at 50% 46%,#26357ef2 0,#0d154bf7 52%,#030510 100%)}
 @keyframes fx-dusk{from{opacity:0}}
 .verdict.unsold .verdict-in{animation:fx-quake .7s var(--fall) cubic-bezier(.3,0,.3,1)}
 @keyframes fx-quake{0%{transform:none}10%{transform:translate(-9px,11px)}26%{transform:translate(8px,-6px)}44%{transform:translate(-5px,4px)}66%{transform:translate(3px,-2px)}100%{transform:none}}
-.finale .beam{top:-12%!important;width:36%;background:linear-gradient(180deg,#dce6ffb3,#aebcf52e 62%,#0000);clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);opacity:0}
+.finale .beam{top:-12%!important;width:36%;background:linear-gradient(180deg,#dce6ffb3,#c3cffc2e 62%,#0000);clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);opacity:0}
 .finale .beam.a{left:-6%!important;transform:rotate(-14deg);animation:fx-lightsout .5s linear}.finale .beam.b{left:70%!important;transform:rotate(14deg);animation:fx-lightsout .5s .16s linear backwards}.finale .beam.c{left:32%!important;animation:fx-lightsout .52s .32s linear backwards}
 @keyframes fx-lightsout{0%{opacity:.9}64%{opacity:.8}100%{opacity:0}}
-.finale .spot{background:radial-gradient(ellipse 46% 60% at 50% 46%,#b9c8ff38 0,#8d9ee01a 46%,#0000 72%),linear-gradient(180deg,#c9d6ff26,#0000 62%);clip-path:polygon(46% 0,54% 0,88% 100%,12% 100%);animation:fx-spot 1.4s calc(var(--fall) + .1s) ease-out backwards,fx-breathe 5s 2s ease-in-out infinite alternate}
+.finale .spot{background:radial-gradient(ellipse 46% 60% at 50% 46%,#d0dbff38 0,#9cacf41a 46%,#0000 72%),linear-gradient(180deg,#dbe4ff26,#0000 62%);clip-path:polygon(46% 0,54% 0,88% 100%,12% 100%);animation:fx-spot 1.4s calc(var(--fall) + .1s) ease-out backwards,fx-breathe 5s 2s ease-in-out infinite alternate}
 @keyframes fx-spot{from{opacity:0}}@keyframes fx-breathe{to{opacity:.45}}
 .finale .shutter{background:linear-gradient(90deg,#02030af7 40%,#02030a00);animation:fx-shut 1.5s .15s cubic-bezier(.5,0,.1,1) backwards}
 .finale .shutter.l{right:62%!important}.finale .shutter.r{left:62%!important;transform:scaleX(-1);animation-name:fx-shutr}
 @keyframes fx-shut{from{transform:translateX(-100%)}}@keyframes fx-shutr{from{transform:translateX(100%) scaleX(-1)}}
 .finale .fissure{inset:auto 0!important;top:53%!important;height:3px;background:linear-gradient(90deg,#0000,#d8412f 24%,#ff9b84 50%,#d8412f 76%,#0000);box-shadow:0 0 26px 5px #c4352499;transform-origin:50%;animation:fx-fissure 3.2s var(--fall) cubic-bezier(.1,.8,.2,1) both}
 @keyframes fx-fissure{0%{transform:scaleX(0);opacity:1}14%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:.14}}
-.finale.dark .wave{top:52%!important;border-color:#7d88ad;border-width:4px;animation:fx-wave 1.5s var(--fall) cubic-bezier(.1,.7,.3,1)}
+.finale.dark .wave{top:52%!important;border-color:#8993d7;border-width:4px;animation:fx-wave 1.5s var(--fall) cubic-bezier(.1,.7,.3,1)}
 .verdict.unsold .stamp{animation:fx-plunge .5s calc(var(--fall) - .34s) cubic-bezier(.7,0,.95,.6) backwards,fx-cool 2.6s calc(var(--fall) + .16s) ease-out backwards}
 @keyframes fx-plunge{0%{transform:translateY(-95cqh) rotate(-13deg) scale(1.3);opacity:0}25%{opacity:1}100%{transform:rotate(-5deg)}}
 @keyframes fx-cool{0%{box-shadow:0 0 60px #ff6a4ad9,inset 0 0 34px #ff6a4a8c}100%{box-shadow:0 0 0 #ff6a4a00,inset 0 0 0 #ff6a4a00}}

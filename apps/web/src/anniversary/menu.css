@@ -3,14 +3,14 @@
 .status::after{content:"";flex:none;width:122px}
 .menub{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 18px;font-size:20px}
 .menub i{width:20px;height:14px;background:linear-gradient(currentColor 0 0) 0 0/100% 2.5px,linear-gradient(currentColor 0 0) 0 50%/100% 2.5px,linear-gradient(currentColor 0 0) 0 100%/100% 2.5px;background-repeat:no-repeat}
-.menu ul{position:absolute;right:0;top:calc(100% + 10px);width:240px;margin:0;padding:8px;list-style:none;border-radius:12px;background:#0f1a5c;box-shadow:inset 0 0 0 2px #ecbd52,0 24px 50px -10px #000}
+.menu ul{position:absolute;right:0;top:calc(100% + 10px);width:240px;margin:0;padding:8px;list-style:none;border-radius:12px;background:#122597;box-shadow:inset 0 0 0 2px #ffd45f,0 24px 50px -10px #000}
 .menu ul button{width:100%;min-height:48px;padding:10px 14px;border:0;border-radius:8px;background:none;color:#fff;font:700 20px/1.2 var(--disp);text-align:left;cursor:pointer}
-.menu ul button:hover,.menu ul button:focus-visible{background:#2a45b8}
+.menu ul button:hover,.menu ul button:focus-visible{background:#3051de}
 #franchises{scroll-margin-top:calc(var(--head) + 16px)}
 .guide,.plist{display:grid;gap:12px;font-size:17px;line-height:1.5}
 .guide h3,.plist h3{margin:10px 0 0;font:700 23px/1.2 var(--disp);color:var(--gold2)}
 .guide ol,.guide ul{margin:0;padding-left:24px;display:grid;gap:8px}.guide ol li{list-style:decimal}.guide ul li{list-style:disc}
-.guide pre{margin:8px 0 0;padding:12px 14px;border-radius:8px;background:#060b26;color:#fff;overflow-x:auto}
+.guide pre{margin:8px 0 0;padding:12px 14px;border-radius:8px;background:#070f4b;color:#fff;overflow-x:auto}
 .guide .btn{justify-self:start}.guide b{overflow-wrap:anywhere}
 .plist label{display:grid;gap:6px}.plist input{min-height:48px;width:100%}
 .plist ol{list-style:none;margin:8px 0 0;padding:0}
@@ -24,7 +24,7 @@
 @media(max-width:360px){.anniv svg{display:none}.brand b{font-size:18px}.brand i{font-size:13px}.anniv b{font-size:14px}}
 @media(max-width:315px){.brand svg{display:none}}
 /* Home: the anniversary banner on top, kept short enough for the modes to show directly below it */
-.hero{min-height:0;border-bottom:4px solid #ecbd52}
+.hero{min-height:0;border-bottom:4px solid #ffd45f}
 .hero .trophy,.props{height:clamp(250px,42vh,400px);min-height:0}
 .hero>div:first-child{gap:10px;padding-block:18px}
 .hero p:not(.big20){font-size:18px}.hero p.fine{font-size:14px}
@@ -36,41 +36,41 @@ main>.flags{margin-top:14px}
 .brief.about-team,.chips .about{grid-column:1/-1;min-width:0}
 .brief.about-team{border:2px solid color-mix(in srgb,var(--t) 70%,#fff 10%);border-radius:12px;scroll-margin:calc(var(--head) + 12px) 0 90px;animation:unfold .28s cubic-bezier(.2,.8,.3,1)}
 /* The heading comes first on its own jersey strip, then the details below it on plain navy, in as many columns as really fit. Nothing sits side by side unless there is room. */
-section.brief{display:block;padding:0;overflow:hidden;background:#0c1540}
-section.brief header{display:flex;align-items:center;gap:14px;padding:16px;background:linear-gradient(90deg,#0a124400 0,#0a12441f 44px,#0a1244e6 80px,#0a1244f2 100%),var(--kit) left top/150px 150px repeat;border-bottom:1px solid #ecbd5259}
+section.brief{display:block;padding:0;overflow:hidden;background:#0e1e76}
+section.brief header{display:flex;align-items:center;gap:14px;padding:16px;background:linear-gradient(90deg,#0c197b00 0,#0c197b1f 44px,#0c197be6 80px,#0c197bf2 100%),var(--kit) left top/150px 150px repeat;border-bottom:1px solid #ffd45f59}
 section.brief header .crest{flex:none}section.brief header>div{flex:1;min-width:0}
 section.brief .cols{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:22px 28px;padding:18px 16px 20px}
 section.brief .cols>div{min-width:0}section.brief :is(h2,h3,p,li){overflow-wrap:break-word}
 @keyframes unfold{from{opacity:0;transform:translateY(-10px)}}
-.viewer .pickb[aria-expanded=true],.chips .plaque[aria-expanded=true]{box-shadow:0 0 0 2px #ffe6a6,0 0 22px #ecbd5280}
+.viewer .pickb[aria-expanded=true],.chips .plaque[aria-expanded=true]{box-shadow:0 0 0 2px #ffe6a6,0 0 22px #ffd45f80}
 
 /* The host's list of every set. It opens in place under the controls, so the live player stays on the page. */
 .setmenu{display:grid;gap:10px;margin-top:10px;padding-top:12px;border-top:1px solid var(--line);min-width:0}
 .setmenu .row{align-items:center}.setmenu p{margin:0}
 .setmenu>ol,.setmenu>.rows{display:grid;gap:6px;max-height:min(62vh,560px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
-.setmenu>ol>li{background:#0d1a55;border-radius:10px;min-width:0}.setmenu>ol>li.here{box-shadow:inset 0 0 0 2px var(--gold)}
+.setmenu>ol>li{background:#0f258f;border-radius:10px;min-width:0}.setmenu>ol>li.here{box-shadow:inset 0 0 0 2px var(--gold)}
 .sethead{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px}
 .sethead>button:first-child{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:10px;padding:4px 8px;text-align:left;color:inherit;background:none;border:0;border-radius:8px;cursor:pointer;font:inherit}
-.sethead .chev{flex:none;margin:0}.setname{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.setname b{min-width:3.2em}.sethead small{flex:none;color:#c9d3f5}
+.sethead .chev{flex:none;margin:0}.setname{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.setname b{min-width:3.2em}.sethead small{flex:none;color:#dbe2fc}
 .sethead .btn{min-height:40px}.setmenu li .rows{padding:0 12px 8px}
 @media(max-width:560px){.sethead small{flex-basis:auto;max-width:6.5em;text-align:right}.setmenu li .rows{padding:0 8px 8px}.setmenu .rows li .grow{flex-basis:110px}.setmenu .rows .btn{padding-inline:4px}}
 
 /* Always in reach, even while the other host controls are folded away. */
 .host header{gap:8px;flex-wrap:wrap}.host header h2{margin-right:auto}.host .finish{min-height:40px;padding-inline:14px;font-size:15px}
-.results .closing{margin:0;padding:18px 22px;border-radius:14px;background:#0d1a55;box-shadow:inset 0 0 0 2px var(--gold);font:600 clamp(19px,2.4vw,26px)/1.35 var(--disp);color:#fff;text-wrap:pretty}
-.results .closing.short{box-shadow:inset 0 0 0 2px #8fa6e8}
+.results .closing{margin:0;padding:18px 22px;border-radius:14px;background:#0f258f;box-shadow:inset 0 0 0 2px var(--gold);font:600 clamp(19px,2.4vw,26px)/1.35 var(--disp);color:#fff;text-wrap:pretty}
+.results .closing.short{box-shadow:inset 0 0 0 2px #9eb5f8}
 
 /* The opening welcome, in place of the player card. */
 .lot.welcome{display:grid;justify-items:center;align-content:center;gap:14px;text-align:center;padding:clamp(16px,3svh,40px) 20px;min-height:min(50svh,460px)}
 .welcome>svg{width:auto;height:clamp(110px,25svh,220px);filter:drop-shadow(0 10px 22px #0008)}
 .welcome h1{margin:0;font-size:clamp(26px,4.4vw,48px);line-height:1.12;text-wrap:balance}.welcome p{margin:0}.welcome .foil{font:700 clamp(18px,2.4vw,26px)/1.25 var(--disp)}
-.welcome .steps{display:flex;gap:10px;margin:4px 0}.welcome .steps i{width:clamp(28px,6vw,54px);height:6px;border-radius:3px;background:#ffffff38}.welcome .steps .done{background:#d9a441}.welcome .steps .now{background:#ffe08a;animation:wl-now 1.4s ease-in-out infinite alternate}
+.lot.welcome>.steps{display:flex;justify-content:center;justify-self:stretch;align-self:center;width:100%;gap:10px;margin:4px auto}.welcome .steps i{width:clamp(28px,6vw,54px);height:6px;border-radius:3px;background:#ffffff38}.welcome .steps .done{background:#d9a441}.welcome .steps .now{background:#ffe08a;animation:wl-now 1.4s ease-in-out infinite alternate}
 @keyframes wl-now{from{opacity:.55}}
 @media(prefers-reduced-motion:reduce){.welcome .steps .now{animation:none}}
 @media(max-width:560px){.lot.welcome{gap:9px;min-height:0}.welcome>svg{height:clamp(96px,15svh,130px)}}
 
 /* The auctioneer: who is running the auction, and the host's switch. */
-.desk{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#0d1a55;box-shadow:inset 0 0 0 1px var(--gold)}.desk p{margin:0;flex:1 1 220px;min-width:0}.desk small{display:block;overflow-wrap:anywhere;color:#cdd6f6}.desk.off{box-shadow:inset 0 0 0 1px #8b98cf}
+.desk{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#0f258f;box-shadow:inset 0 0 0 1px var(--gold)}.desk p{margin:0;flex:1 1 220px;min-width:0}.desk small{display:block;overflow-wrap:anywhere;color:#dde4fd}.desk.off{box-shadow:inset 0 0 0 1px #9aa5ec}
 @media(min-width:901px){.stage-bar{flex-wrap:wrap}.stage-bar .where{flex:1 0 200px}}
 .viewlink .linkpart{display:grid;gap:8px;width:100%}.viewlink .linkpart p{margin:0}
 /* Laptops: one more button must not push the player card down a row. */
@@ -78,10 +78,10 @@ section.brief .cols>div{min-width:0}section.brief :is(h2,h3,p,li){overflow-wrap:
 @media(min-width:561px) and (max-height:820px){.lot.welcome{gap:8px;padding-block:12px;min-height:0}.welcome>svg{height:clamp(84px,19svh,150px)}.welcome h1{font-size:clamp(26px,3.4vw,40px)}}
 /* Phones: a person's name and state take a full line, with the choice and Remove beneath. */
 @media(max-width:560px){.people li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}.people li .grow{grid-column:2/-1}.people li>label{grid-column:2}.people li>label select{width:100%}}
-.desk-code{display:grid;gap:8px;width:100%;padding:14px 16px;border-radius:12px;background:#0b1548;box-sizing:border-box}.desk-code p{margin:0}
+.desk-code{display:grid;gap:8px;width:100%;padding:14px 16px;border-radius:12px;background:#0d1e80;box-sizing:border-box}.desk-code p{margin:0}
 
 /* The crowd behind the banner's words is held back, so the words stay easy to read. */
-@media(max-width:820px){.hero::before{background:linear-gradient(180deg,#060b26f0 0,#060b26e0 52%,#060b2600 72%)}}
+@media(max-width:820px){.hero::before{background:linear-gradient(180deg,#070f4bf0 0,#070f4be0 52%,#070f4b00 72%)}}
 
 /* The welcome panel never moves: the subtitle above it keeps the room its longest line needs. */
 .caption:has(+.lot.welcome){min-height:calc(var(--lines,2)*1.3*22px + 20px)}
@@ -90,5 +90,5 @@ section.brief .cols>div{min-width:0}section.brief :is(h2,h3,p,li){overflow-wrap:
 
 /* Searching the sets, and what has been brought forward. */
 .find{display:flex;flex-wrap:wrap;gap:8px}.find .seek{position:relative;flex:3 1 230px;min-width:0}.find .seek svg{position:absolute;left:13px;top:50%;width:21px;height:21px;translate:0 -50%;fill:none;stroke:var(--gold2);stroke-width:2.4;stroke-linecap:round;pointer-events:none}.find .seek input{width:100%;min-height:46px;padding-left:44px}.find select{min-height:46px;max-width:100%}.find label:last-child{flex:1 1 200px;min-width:0}.find select{width:100%}
-.setmenu>.found{max-height:min(46vh,400px)}.setup{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:2px 10px 8px 14px}.setup .muted{flex:1 1 190px}.setup .btn{min-height:40px}.st.next{background:#ffd873;color:#1b1300}
-.upnext{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px;padding:8px 12px;border:1px solid var(--gold);border-radius:10px;background:#0d1a55}.upnext>b{color:var(--gold2)}.upnext ol{display:flex;flex-wrap:wrap;gap:8px;min-width:0}.upnext li{display:flex;align-items:center;min-width:0;background:#1a2c80;border-radius:8px;padding-left:12px}.upnext small{margin-left:8px;color:#c9d3f5}.upnext li button{width:40px;height:40px;display:grid;place-items:center;background:none;border:0;color:inherit;cursor:pointer;border-radius:8px}.upnext li button:hover{background:#2b41a6}.upnext li svg{width:15px;height:15px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.setmenu>.found{max-height:min(46vh,400px)}div.setup{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:2px 10px 8px 14px}div.setup .muted{flex:1 1 190px}div.setup .btn{min-height:40px}.st.next{background:#ffd873;color:#1b1300}
+.upnext{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px;padding:8px 12px;border:1px solid var(--gold);border-radius:10px;background:#0f258f}.upnext>b{color:var(--gold2)}.upnext ol{display:flex;flex-wrap:wrap;gap:8px;min-width:0}.upnext li{display:flex;align-items:center;min-width:0;background:#213eba;border-radius:8px;padding-left:12px}.upnext small{margin-left:8px;color:#dbe2fc}.upnext li button{width:40px;height:40px;display:grid;place-items:center;background:none;border:0;color:inherit;cursor:pointer;border-radius:8px}.upnext li button:hover{background:#304ed3}.upnext li svg{width:15px;height:15px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
