@@ -620,13 +620,14 @@ test('welcome: the five dashes stand in the middle, the setup page is one column
   expect(await hall(page).evaluate(w => { const i = [...w.querySelectorAll('.steps i')].map(e => e.getBoundingClientRect()), q = w.getBoundingClientRect(); return Math.abs((i[0]!.left + i[i.length - 1]!.right) / 2 - (q.left + q.right) / 2) })).toBeLessThan(1.5)
 })
 test('intro: fifteen bulbs in each floodlight come on one by one in a new order every time, all lit before the hammer, and both sides show on a phone @phone', async ({ browser }) => {
+  test.setTimeout(90_000) // without a graphics card, Safari's engine draws the whole opening slowly at iPad size
   const seen: string[] = []
   for (let n = 0; n < 2; n++) {
     const c = await browser.newContext({ viewport: test.info().project.use.viewport ?? null }), p = await c.newPage(), errors: string[] = []; p.on('pageerror', e => errors.push(e.message)); await p.goto('/'); await expect(p.locator('.bank')).toHaveCount(4)
     const r = await p.evaluate(() => [...document.querySelectorAll('.bank')].map(g => { const b = [...g.querySelectorAll<SVGElement>('.bulb')], t = b.map(e => parseFloat(e.style.getPropertyValue('--t'))), q = g.querySelector('.frame')!.getBoundingClientRect(); return { spots: b.map(e => e.lastElementChild!.getAttribute('cx') + ',' + e.lastElementChild!.getAttribute('cy')), t, shown: q.left >= 0 && q.right <= innerWidth && q.top >= 0 } }))
     for (const g of r) { expect(new Set(g.spots).size).toBe(15); expect(g.t.filter(x => x < 0)).toHaveLength(2); expect([...g.t].sort((a, b) => a - b)).toEqual(g.t); expect(Math.max(...g.t) + .2).toBeLessThan(1.25) }
     expect(r.filter(g => g.shown).length, 'lights in the picture').toBeGreaterThanOrEqual(2); expect(new Set(r.map(g => g.spots.join(' '))).size).toBe(4); seen.push(JSON.stringify(r.map(g => g.spots)))
-    await p.getByRole('button', { name: 'Enter without sound' }).click(); await expect(p.locator('#intro')).toHaveCount(0, { timeout: 7000 }); expect(errors).toEqual([]); await c.close()
+    await p.getByRole('button', { name: 'Enter without sound' }).click(); await expect(p.locator('#intro')).toHaveCount(0, { timeout: 30_000 }); expect(errors).toEqual([]); await c.close()
   }
   expect(seen[0]).not.toBe(seen[1])
 })
