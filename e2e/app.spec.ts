@@ -150,6 +150,12 @@ test('multiplayer: a team link lets one person in, the next is refused, and the 
   // A browser on Android can hand the page to the app; others do not show the button.
   const c = await enter(); await c.goto(link); const open = c.getByRole('link', { name: 'Open in the app' }); if (test.info().project.name === 'phone') { const to = (await open.getAttribute('href'))!; expect(to).toMatch(new RegExp(`^intent://localhost:8799/room/${r.code}\\?team=MI&token=[^#]+#Intent;scheme=https;package=com\\.mockauction\\.app;`)) } else await expect(open).toHaveCount(0)
 })
+test('multiplayer: the host keeps every team link when many people join at once', async ({ browser, request }) => {
+  const r = await (await request.post('/api/rooms', { data: JSON.stringify({ mode: 'open', name: 'Host', team: 'CSK', seconds: 30 }) })).json() as { code: string; token: string }, host = await noIntro(await (await browser.newContext()).newPage()); await host.addInitScript(([k, v]) => localStorage.setItem(k!, v!), ['seat:' + r.code, r.token]); await host.goto('/room/' + r.code)
+  const boxes = host.getByLabel(/^Invite link for/), ready = () => boxes.evaluateAll(b => b.filter(x => (x as HTMLInputElement).value.includes('token=')).length); await expect.poll(ready).toBe(9); const links = await boxes.evaluateAll(b => b.map(x => new URL((x as HTMLInputElement).value).searchParams.get('token')))
+  for (const invite of links.slice(0, 5)) { expect((await request.post(`/api/rooms/${r.code}/join`, { data: JSON.stringify({ name: 'Asha', invite }) })).ok()).toBe(true); await host.waitForTimeout(150) }
+  await expect(host.getByText('Asha joined')).toHaveCount(5); await host.waitForTimeout(8000); expect(await ready()).toBe(9); await expect(host.getByText('Lobby', { exact: true })).toBeVisible()
+})
 test('shows a reconnecting state when the server connection drops', async ({ page, request }) => {
   const r = await (await request.post('/api/rooms', { data: { mode: 'open', name: 'Host', team: 'CSK' } })).json(); let cut = () => {}; let block = false
   await page.routeWebSocket('**/ws', ws => { if (block) return ws.close(); const up = ws.connectToServer(); cut = () => { block = true; void up.close(); void ws.close() } }); await page.goto('/'); await page.evaluate(([c, t]) => localStorage.setItem('seat:' + c, t), [r.code, r.token]); await page.goto('/room/' + r.code); await begin(page); await expect(lot(page)).toBeVisible()
