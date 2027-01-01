@@ -18,7 +18,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
   const ref = useRef<HTMLDialogElement>(null), id = useId()
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
   return <dialog ref={ref} className={wide ? 'dlg wide' : 'dlg'} aria-labelledby={id} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => { if (e.target === ref.current) onClose() }}>
-    <div className="dlg-in"><header><h2 id={id}>{title}</h2><Btn kind="quiet" onClick={onClose} aria-label="Close">Close</Btn></header>{children}</div>
+    <div className="dlg-in"><header role="presentation"><h2 id={id}>{title}</h2><Btn kind="quiet" onClick={onClose} aria-label="Close">Close</Btn></header>{children}</div>
   </dialog>
 }
 
