@@ -1,10 +1,10 @@
 /* The festival behind everything: indigo night, floodlights, gold rosettes, confetti. Decoration only, and nothing in it takes clicks. */
-html{background:#070c30}
+html{background:#08115b}
 body{background:none}
 body::before{display:none}
 .backdrop,.backdrop i{position:fixed;inset:0;pointer-events:none}
 .backdrop::before,.backdrop i{--calm:linear-gradient(90deg,#000 calc(50% - 860px),rgb(0 0 0/var(--in)) calc(50% - 700px),rgb(0 0 0/var(--in)) calc(50% + 700px),#000 calc(50% + 860px))}
-.backdrop{z-index:-1;overflow:hidden;contain:strict;background:radial-gradient(44% 46% at 0 100%,#7a1f7a70,#0000),radial-gradient(44% 48% at 100% 92%,#8a1f6670,#0000),radial-gradient(70% 55% at 50% 0,#2f36b04d,#0000),linear-gradient(165deg,#1a1c78 0,#24156c 32%,#0f1760 60%,#0a0c3c 100%)}
+.backdrop{z-index:-1;overflow:hidden;contain:strict;background:radial-gradient(44% 46% at 0 100%,#7a1f7a70,#0000),radial-gradient(44% 48% at 100% 92%,#8a1f6670,#0000),radial-gradient(70% 55% at 50% 0,#3245d94d,#0000),linear-gradient(165deg,#2128b5 0,#2d1ea8 32%,#12219c 60%,#0c116f 100%)}
 .backdrop::before{content:"";position:absolute;inset:0;background:url(./backdrop-scene.svg) center/cover no-repeat;--in:.27;-webkit-mask-image:var(--calm);mask-image:var(--calm)}
 /* Full strength in the outer margins, calmer across the 1400px where text can sit straight on the backdrop. */
 .backdrop .dust{--in:.16;-webkit-mask-image:var(--calm);mask-image:var(--calm);background:url(./golddust.svg) 0 0/640px 700px}
