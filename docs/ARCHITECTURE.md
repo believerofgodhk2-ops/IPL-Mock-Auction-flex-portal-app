@@ -202,6 +202,8 @@ The highest bid, amount and team name are pure white for every team, during bidd
 
 `readDesk` in `lib/links.ts` reads what is pasted under Join as auctioneer: the code, the link, or a message with the link in it. Any other link gets a sentence saying what it is.
 
+A team's invite link is for one person. The first to open it gets the franchise. After that it leads back only from a device that already holds that seat, which it proves with its seat token. **New link** lets the next person who opens it take the seat over and signs the old device out. A franchise the host gave, by link or from the list, can only be changed by the host. Before the start the host can also give away a franchise somebody picked. Shared franchises have no such limit.
+
 Every link to the portal opens the installed Android app, the home page included. An app installed from Chrome takes every link inside the manifest's `scope`. The packaged app takes them through the intent filter in `AndroidManifest.xml`, and `MainActivity` opens the same path inside the app. For that the server publishes `/.well-known/assetlinks.json` with the published app's key, or the one in `ANDROID_CERT_SHA256`. The Claude version's links are claude.ai addresses, so they cannot open the app.
 
 ## Sound before the auction, and buttons

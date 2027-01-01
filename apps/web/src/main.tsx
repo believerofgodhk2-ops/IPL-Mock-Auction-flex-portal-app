@@ -36,6 +36,7 @@ import { Setup, type LocalStart } from './screens/setup.tsx'
 import { Lobby } from './screens/lobby.tsx'
 import { Stage } from './screens/stage.tsx'
 import { Install, type InstallEvent } from './screens/install.tsx'
+import { appLink, canHand, useNewerApp } from './lib/inapp.ts'
 import { Watch } from './screens/watch.tsx'
 import { PollWatch } from './lib/pollwatch.ts'
 import { RoomWatch } from './lib/roomwatch.ts'
@@ -83,24 +84,29 @@ function Play({ d, state, go }: { d: OfficialData; state: unknown; go: (p: strin
   useEffect(() => { let on = true, made: LocalSession | undefined; const mk = (x: LocalStart | SavedLocal | undefined, again = false) => { if (!on) return; if (!x) return back(); made = new LocalSession(d, structuredClone(x), again); setS(made) }; if (state) mk(state as LocalStart); else void reopen().then(x => mk(x, true)); return () => { on = false; made?.close() } }, [state, d])
   return s ? <Live key={String(s.snap?.view.config.seed)} s={s} d={d} go={go} /> : <main id="main"><p>Setting up the auction room.</p></main>
 }
+/** Opening the plain room link is a new start, so a team link opened earlier in the same window or app is forgotten. A refresh keeps it. */
+{ const at = location.pathname.match(/^\/room\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase(); if (at && !/[?&]token=/.test(location.search) && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate') kept.set('invite:' + at, null) }
+/** For a link that Android still opened in the browser: one press carries on in the app. */
+const HandToApp = ({ path, query }: { path: string; query: Record<string, string> }) => canHand() ? <p className="row hand"><a className="btn gold" href={appLink(new URL(path + (Object.keys(query).length ? '?' + new URLSearchParams(query) : ''), location.origin))}>Open in the app</a><span className="muted">Or carry on here in the browser.</span></p> : null
 function RoomGate({ d, code, query, go }: { d: OfficialData; code: string; query: URLSearchParams; go: (p: string) => void }) {
   const [token, setToken] = useState(() => (query.get('token') ? null : pref.get('seat:' + code))), [s, setS] = useState<RemoteSession>(), [, bump] = useState(0), [name, setName] = useState(pref.get('name') ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), asked = useRef(query.get('token') ? { token: query.get('token'), team: query.get('team') } : kept.json<{ token: string | null; team: string | null }>('invite:' + code)), invite = useRef(asked.current?.token ?? null), team = useRef(asked.current?.team ?? null)
   useLayoutEffect(() => { if (query.get('token')) { kept.set('invite:' + code, JSON.stringify(asked.current)); kept.set('path', '/room/' + code); hideAddress('/room/' + code) } }, []) // before anything shows, to keep the private link out of history and screenshots
   useEffect(() => { if (!token) return; const x = new RemoteSession(code, token); x.listeners = () => bump(n => n + 1); setS(x); return () => { x.close(); setS(undefined) } }, [token, code])
-  const enter = async (spectator: boolean) => { setBusy(true); setErr(''); pref.set('name', name || null); try { const r = await joinRoom(code, { name, spectator, ...(invite.current && !spectator && { invite: invite.current }) }); setToken(r.token) } catch (e) { setErr((e as Error).message) } setBusy(false) }
+  const enter = async (spectator: boolean) => { setBusy(true); setErr(''); pref.set('name', name || null); try { const r = await joinRoom(code, { name, spectator, ...(invite.current && !spectator && { invite: invite.current, seat: pref.get('seat:' + code) ?? undefined }) }); setToken(r.token) } catch (e) { setErr((e as Error).message) } setBusy(false) }
   if (token && s?.snap) return <Live s={s} d={d} go={go} />
   if (token && !s?.ended) return <main id="main"><h1>Room {code}</h1><p role="status">{s?.pendingConn === 'reconnecting' ? 'Trying to reach the room again.' : 'Entering the room.'}</p></main>
   return <main id="main" className="narrow"><h1>Join room {code}</h1>{invite.current && team.current && <p className="lead">You have been invited to run {d.teams[team.current as TeamId]?.name ?? 'a franchise'}.</p>}{(err || s?.ended) && <p className="bad" role="alert">{err || s?.ended}</p>}
+    <HandToApp path={`/room/${code}`} query={invite.current ? { ...(team.current && { team: team.current }), token: invite.current } : {}} />
     <form className="fields" onSubmit={e => { e.preventDefault(); void enter(false) }}><label>Your name<input value={name} maxLength={24} required autoFocus onChange={e => setName(e.target.value)} /></label><div className="row"><Btn type="submit" kind="gold" busy={busy} disabled={!name.trim()}>Join room</Btn>{!invite.current && <Btn busy={busy} onClick={() => void enter(true)}>Watch only</Btn>}</div></form></main>
 }
 /** Opens a viewer link. There is nothing to fill in, and no seat is taken. */
 function WatchGate({ d, code, query, go }: { d: OfficialData; code: string; query?: URLSearchParams; go: (p: string) => void }) {
-  const [token] = useState(() => query?.get('token') ?? pref.get('watch:' + code)), [s, setS] = useState<RemoteSession | RoomWatch | PollWatch>(), [, bump] = useState(0)
+  const [token] = useState(() => query?.get('token') ?? pref.get('watch:' + code)), [s, setS] = useState<RemoteSession | RoomWatch | PollWatch>(), [, bump] = useState(0), [hand, setHand] = useState(true)
   useLayoutEffect(() => { if (query?.get('token')) { pref.set('watch:' + code, token); kept.set('path', '/watch/' + code); hideAddress('/watch/' + code) } }, []) // before anything shows, to keep the token out of history and screenshots
   useEffect(() => { if (query && !token) return; let x: RemoteSession | RoomWatch | PollWatch, on = true; const use = (n: typeof x) => { x = n; n.listeners = () => { if (on) bump(k => k + 1) }; setS(n) }
     if (!query) use(new RoomWatch(d, code)); else { const r = new RemoteSession(code, token!, d); r.fallback = () => { r.close(); if (on) use(new PollWatch(code, token!, d)) }; use(r) }
     return () => { on = false; x.close(); setS(undefined) } }, [code, token])
-  if (s?.snap) return <Live s={s} d={d} go={go} />
+  if (s?.snap) return <>{query && token && hand && canHand() && <div className="offline update hand">Have the app? <a className="btn" href={appLink(new URL(`/watch/${code}?token=${encodeURIComponent(token)}`, location.origin))}>Open in the app</a> <Btn kind="quiet" onClick={() => setHand(false)}>Stay here</Btn></div>}<Live s={s} d={d} go={go} /></>
   const over = s instanceof RemoteSession || s instanceof PollWatch ? s.ended : query && !token ? 'Open the full viewer link the host sent you.' : ''
   return <main id="main" className="narrow"><h1>{over ? 'This viewer link does not work' : 'Watching live'}</h1><p role="status" className="lead">{over || (s instanceof RoomWatch ? s.waiting : s?.pendingConn === 'reconnecting' ? 'Waiting for the host. The auction appears here as soon as they are live.' : 'Joining the auction.')}</p><Btn onClick={() => go('/')}>Go home</Btn></main>
 }
@@ -114,6 +120,7 @@ function DeskGate({ d, code, query, secret, go }: { d: OfficialData; code: strin
   const over = s instanceof RemoteSession ? s.ended : ''
   if (token && !over) return <main id="main" className="narrow"><h1>Joining as auctioneer</h1><p role="status" className="lead">{s instanceof RoomWatch ? s.waiting : s?.pendingConn === 'reconnecting' ? 'Waiting for the host. The auction appears here as soon as they are live.' : 'Joining the auction.'}</p><Btn onClick={() => go('/')}>Go home</Btn></main>
   return <main id="main" className="narrow"><h1>Join as auctioneer</h1><p className="lead">You run the auction for the host: the next player, the next set, sold, unsold, pause and the rest. You cannot take a franchise or bid. The host can switch your controls off at any time.</p>{(err || over) && <p className="bad" role="alert">{err || over}</p>}
+    {!secret && invite.current && <HandToApp path={`/auctioneer/${code}`} query={{ token: invite.current }} />}
     {secret || invite.current ? <form className="fields" onSubmit={e => { e.preventDefault(); void enter() }}><label>Your name<input value={name} maxLength={24} required autoFocus onChange={e => setName(e.target.value)} /></label><div className="row"><Btn type="submit" kind="gold" busy={busy} disabled={!name.trim()}>Join as auctioneer</Btn></div></form> : <><p>Open the full auctioneer link the host sent you.</p><Btn onClick={() => go('/')}>Go home</Btn></>}</main>
 }
 /** The white floodlight that stands on each side of the anniversary logo in the top bar. */
@@ -121,7 +128,7 @@ const Floodlight = () => <svg className="hl" viewBox="0 0 160 300" preserveAspec
   <path d="M71 96h18l12 210H59z" fill="#5f76d6" stroke="#0a1244" strokeWidth="3" /><path d="M70 100l22 30M90 100l-22 30l26 34M92 130l-26 34l30 38M94 164l-30 38l34 44M96 202l-34 44" fill="none" stroke="#cfdcff" strokeWidth="2.5" /><rect x="3" y="3" width="154" height="96" rx="10" fill="url(#hlf)" stroke="#dfe8ff" strokeWidth="4" />
   {[0, 1, 2].flatMap(r => [0, 1, 2, 3, 4].map(c => <g key={r * 5 + c} transform={`translate(${24 + c * 28} ${22 + r * 29})`}><circle r="22" fill="url(#hlw)" opacity=".75" /><circle r="10.5" fill="#fff" /></g>))}</svg>
 function Shell() {
-  const ui = useUi(), { path, state, go, back, guard } = useRoute(() => ui.confirm('Are you sure you want to quit the game?', 'Yes, quit', 'No, stay', 'Quit the game?'), () => ui.toast('Press Back once more to close the app.')), running = useQuietRoom(), way = useMemo(() => ({ guard, back }), []), [d, setD] = useState<OfficialData>(), [err, setErr] = useState(''), [inst, setInst] = useState<InstallEvent | null>(null), [upd, setUpd] = useState<ServiceWorker | null>(null), [net, setNet] = useState(navigator.onLine)
+  const ui = useUi(), { path, state, go, back, guard } = useRoute(() => ui.confirm('Are you sure you want to quit the game?', 'Yes, quit', 'No, stay', 'Quit the game?'), () => ui.toast('Press Back once more to close the app.')), running = useQuietRoom(), way = useMemo(() => ({ guard, back }), []), [d, setD] = useState<OfficialData>(), [err, setErr] = useState(''), [inst, setInst] = useState<InstallEvent | null>(null), [upd, setUpd] = useState<ServiceWorker | null>(null), [net, setNet] = useState(navigator.onLine), newer = useNewerApp()
   useEffect(() => { if (d) restoreScroll() }, [d])
   useEffect(() => { loadOfficial().then(setD, () => setErr('The player data could not be loaded. Refresh to try again.')) }, [])
   useEffect(() => { const a = (e: Event) => { e.preventDefault(); setInst(e as InstallEvent) }, b = () => setInst(null), n = () => setNet(navigator.onLine); addEventListener('beforeinstallprompt', a); addEventListener('appinstalled', b); addEventListener('online', n); addEventListener('offline', n); return () => { removeEventListener('beforeinstallprompt', a); removeEventListener('appinstalled', b); removeEventListener('online', n); removeEventListener('offline', n) } }, [])
@@ -136,6 +143,7 @@ function Shell() {
       <div className="anniv"><svg viewBox="0 0 240 216" aria-hidden="true"><use href="#em20" /></svg><span><b className="foil">IPL <em>20th</em> Anniversary</b><small>Twenty seasons, 2008 to 2027</small></span></div>
       <div className="status"><Floodlight />{live && running && <span className="live">Live</span>}{!net && <span className="tag warn">Offline: single player only</span>}</div><Sounds /><Menu d={d} live={live} home={async () => { const ask = guard.current?.('home'); if (!ask || (await ask)) go('/') }} install={inst && (() => void inst.prompt())} /></header>
     {upd && <div className="offline update" role="status">A new version is ready. <Btn onClick={() => upd.postMessage('skip')}>Update now</Btn></div>}
+    {newer && <div className="offline update" role="status">A new version of the app is ready. <a className="btn" href={newer} target="_blank" rel="noopener">Update the app</a></div>}
     <WayOut.Provider value={way}><Guard>{err ? <main id="main"><p className="bad">{err}</p></main> : !d ? <main id="main" className="hero"><h1>IPL 2027 Mock Auction</h1></main>
       : room ? <RoomGate key={room} d={d} code={room} query={query} go={go} /> : seen ? <WatchGate key={seen} d={d} code={seen} query={query} go={go} /> : desk ? <DeskGate key={desk} d={d} code={desk} query={query} go={go} /> : chair ? <DeskGate key={chair[1]} d={d} code={chair[1]!} secret={chair[2]!} go={go} /> : shared ? <WatchGate key={shared} d={d} code={shared} go={go} /> : p === '/install' && !EMBED && !native ? <Install prompt={inst} go={go} /> : p === '/play' ? <Play d={d} state={state} go={go} /> : p === '/new/single' || p === '/new/host' ? <Setup key={path} d={d} kind={p === '/new/host' ? 'host' : 'single'} query={query} go={go} back={back} />
       : p!.startsWith('/history/') ? <History d={d} id={p!.slice(9)} go={go} /> : <Home d={d} go={go} />}</Guard></WayOut.Provider>{!live && <Ground />}</>

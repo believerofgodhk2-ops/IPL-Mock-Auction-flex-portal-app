@@ -1,0 +1,46 @@
+# Keeps the Android app on the install page the same as the website.
+# After every change to the portal it builds the app, signs it with the key people already have, checks it, and puts it in downloads/.
+# It needs four repository secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (docs/NATIVE.md).
+name: Android app for the install page
+on: { push: { branches: [main], paths-ignore: ['downloads/**', 'docs/**', '*.md'] }, workflow_dispatch: {} }
+permissions: { contents: write }
+concurrency: { group: android-release, cancel-in-progress: true }
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SERVER_URL: ${{ vars.SERVER_URL || 'https://ipl-mock-auction-flex-portal-app.onrender.com' }}
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      APP_KEY: 'D6:1C:52:B8:DC:A8:7F:49:5E:E2:3E:94:AA:8B:08:84:F2:6C:E0:61:D9:D1:CD:43:92:4F:3C:71:39:96:58:1F'
+    steps:
+      - name: Is the signing key here?
+        run: '[ -n "$KEYSTORE" ] || { echo "::error::The signing key is missing, so the Android app was not renewed. Add the four ANDROID_ secrets described in docs/NATIVE.md. Until then the install page offers only the browser version."; exit 1; }'
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci && npm run build
+      - name: Build and sign
+        working-directory: apps/mobile
+        env:
+          ANDROID_KEYSTORE: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: | # Maven Central sometimes answers "too many requests", so the build gets three tries
+          echo "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE"
+          export ANDROID_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          npm ci && npm run sync && cd android && chmod +x gradlew
+          for i in 1 2 3; do ./gradlew assembleRelease && exit 0; sleep $((i * 40)); done; exit 1
+      - name: Check the key, the version and that links open it
+        run: |
+          apk=apps/mobile/android/app/build/outputs/apk/release/app-release.apk; tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          want=$(echo "$APP_KEY" | tr -d : | tr A-F a-f); "$tools/apksigner" verify --print-certs "$apk" | grep -q "$want" || { echo "::error::Signed with a different key. Phones would refuse it as an update, and links would not open it."; exit 1; }
+          host=$(node -p 'new URL(process.env.VITE_SERVER_URL).host'); "$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml | grep -q autoVerify && "$tools/aapt2" dump strings "$apk" | grep -q "$host" || { echo "::error::Links to the website would not open this app."; exit 1; }
+          [ "$(unzip -p "$apk" assets/public/build.json | node -p 'JSON.parse(require("fs").readFileSync(0)).stamp')" = "$(node -p 'JSON.parse(require("fs").readFileSync("apps/web/dist/build.json")).stamp')" ]
+          cp "$apk" downloads/IPL-2027-Mock-Auction.apk
+      - name: Put it on the website
+        run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add downloads/IPL-2027-Mock-Auction.apk; git commit -m "Android app for the install page, build $((100 + GITHUB_RUN_NUMBER))"; git pull --rebase && git push

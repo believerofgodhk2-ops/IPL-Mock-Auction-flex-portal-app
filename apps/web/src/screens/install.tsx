@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { api } from '../lib/platform.ts'
 import { Btn, useUi } from '../ui/ui.tsx'
 
 /** Chrome, Edge and Samsung Internet hand this over when the site can be installed with one press. */
@@ -13,8 +14,9 @@ const guess = (): Device => { const u = navigator.userAgent; return /Android/.te
 const Steps = ({ children }: { children: ReactNode }) => <ol className="steps">{children}</ol>
 
 export function Install({ prompt, go }: { prompt: InstallEvent | null; go: (p: string) => void }) {
-  const [dev, setDev] = useState<Device>(guess), [apk, setApk] = useState(0), ui = useUi()
-  useEffect(() => { void fetch(APK, { method: 'HEAD' }).then(r => { if (r.ok) setApk(Number(r.headers.get('content-length')) || 1) }).catch(() => {}) }, []) // offline, or a server without the file
+  const [dev, setDev] = useState<Device>(guess), [apk, setApk] = useState(0), [late, setLate] = useState(false), [tag, setTag] = useState(''), ui = useUi()
+  // The app file is offered only when it is the same portal as this website. An older one would bring back an old look and logo.
+  useEffect(() => { void api<{ app: { size: number; current: boolean; build: { stamp: string } | null } | null }>('/api/app').then(({ app }) => { if (app?.current) { setTag(app.build!.stamp); setApk(app.size) } else setLate(!!app) }).catch(() => {}) }, []) // offline, or a server without the file
   const web = prompt && <Btn kind="gold" onClick={() => void prompt.prompt()}>Install from this browser</Btn>
   const copy = () => void navigator.clipboard.writeText(location.origin + '/install').then(() => ui.toast('Link copied.', 'good'), () => ui.toast('Copying is blocked here. The address is ' + location.origin + '/install', 'bad'))
   return <main id="main" className="install"><h1>Install the app</h1>
@@ -23,10 +25,10 @@ export function Install({ prompt, go }: { prompt: InstallEvent | null; go: (p: s
 
     {dev === 'android' && <section aria-label="Android">
       {apk > 0 && <article><h2>Android app</h2><p>For Android 7 or newer. Any phone or tablet.</p>
-        <a className="btn gold" href={APK} download>Download the Android app{apk > 1 && ` (${Math.round(apk / 1e6)} MB)`}</a>
+        <a className="btn gold" href={`${APK}?v=${tag}`} download>Download the Android app{apk > 1 && ` (${Math.round(apk / 1e6)} MB)`}</a>
         <Steps><li>Press the button above. If the browser warns about the file type, choose <b>Download anyway</b>.</li><li>Open the finished download from the notification, or from <b>Files</b>, then <b>Downloads</b>.</li><li>The first time, Android asks for permission. Press <b>Settings</b>, turn on <b>Allow from this source</b>, then go back.</li><li>Press <b>Install</b>, then <b>Open</b>.</li></Steps>
         <p className="fine">This app comes from this website and not from the Play Store, which is why Android asks. To update later, download it again and install it over the old one. Your saved auctions stay.</p></article>}
-      <article><h2>{apk > 0 ? 'Or install from the browser' : 'Install from the browser'}</h2><p>Smaller, and it updates by itself.</p>{web}
+      <article><h2>{apk > 0 ? 'Or install from the browser' : 'Install from the browser'}</h2><p>{late ? 'This is the newest version, with the new logo. It updates by itself. The separate Android app file is being renewed, and appears here when it is ready.' : 'Smaller, and it updates by itself.'}</p>{web}
         <Steps><li>Open this page in <b>Chrome</b>.</li><li>Press the menu (three dots), then <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Confirm with <b>Install</b>.</li></Steps></article></section>}
 
     {dev === 'ios' && <section aria-label="iPhone and iPad"><article><h2>Add to your Home Screen</h2><p>Best on iOS 16.4 or newer. It opens full screen with its own icon, like any other app.</p>
@@ -42,6 +44,6 @@ export function Install({ prompt, go }: { prompt: InstallEvent | null; go: (p: s
       <details className="data"><summary><b>Android says the app was not installed</b></summary><p>Check that the phone has at least 100 MB free and runs Android 7 or newer, then download the file again. If you see a message about an unverified developer, use <b>Install from the browser</b> instead.</p></details>
       <details className="data"><summary><b>The app asks me to update Android System WebView</b></summary><p>Open the Play Store, search for <b>Android System WebView</b> and <b>Chrome</b>, and press <b>Update</b> on both.</p></details>
       <details className="data"><summary><b>There is no sound</b></summary><p>Turn up the media volume. On an iPhone, also check the silent switch. In an auction, check that <b>Commentary voice on</b> is showing.</p></details>
-      <details className="data"><summary><b>I see an old version</b></summary><p>Close every window of the app and open it again. When a new version is ready, a bar appears at the top with <b>Update now</b>.</p></details></section>
+      <details className="data"><summary><b>I see an old version</b></summary><p>Close every window of the app and open it again. When a new version is ready, a bar appears at the top with <b>Update now</b>.</p><p>If the app still has the old logo, download it again from this page and install it over the old one. If Android refuses, remove the old app first. Removing it also deletes the auctions saved in it, so export any you want to keep.</p></details></section>
     <p><Btn onClick={() => go('/')}>Go to the auction</Btn></p></main>
 }

@@ -34,7 +34,7 @@ Set `ANDROID_KEYSTORE` (full path), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_AL
 
 Tapping any link to the portal opens the installed app instead of the browser, the home page included. If the app is already open, the home page link only brings it forward, so an auction is not interrupted. Without the app, the link opens in the browser. Links to `/install` and `/download/` go on to the browser, because that is where the app is updated. Three things have to match:
 
-1. **The app file has this feature.** Version 3.1.0 of 27 December 2026 does not. Build a new release from this code, raise `versionCode` above 8, sign it with the same key, and replace the file the website offers. People then install it over the old one.
+1. **The app file has this feature.** Version 3.1.0 of 27 December 2026 does not, and it also has the old logo and the old look. Any release built from this code has it. People install it over the old one.
 2. **The address.** Set `VITE_SERVER_URL` for the Android build as well as the web build. The app only takes links to that address.
 3. **The key.** The server publishes `/.well-known/assetlinks.json`, which Android checks when the app is installed. It already names the key of the published app, `D6:1C:52:B8…58:1F`. For another key, set `ANDROID_CERT_SHA256` on the server. Read a fingerprint with `keytool -list -v -keystore release.jks -alias auction`. If Google Play signs the app, use the one in Play Console. Separate several with commas.
 
@@ -44,7 +44,24 @@ Check it on a phone with `adb shell pm get-app-links com.mockauction.app`. The a
 
 If you already published an app with another ID, change `appId` in `capacitor.config.json` and `applicationId` in `build.gradle` to match before building.
 
-To offer the signed app on the website, save it as `downloads/IPL-2027-Mock-Auction.apk`. The install page then shows the download button.
+### The app file on the install page
+
+The website offers `downloads/IPL-2027-Mock-Auction.apk`. Every build writes `build.json` with a stamp that changes when the portal changes, and the app carries the same file. The server compares the two at `/api/app`. If the app file is an older portal, the install page holds it back and leads with the browser version, which is always the newest.
+
+`.github/workflows/android-release.yml` renews the app file by itself. After every change on `main` it builds the app, gives it a higher `versionCode`, signs it, checks the key, the links and the stamp, and commits it to `downloads/`. It needs four repository secrets, made from the key that signed the app people already have:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | The key file as text: `base64 -w0 release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | The password of the key file |
+| `ANDROID_KEY_ALIAS` | `auction` |
+| `ANDROID_KEY_PASSWORD` | The password of the key |
+
+Without them the workflow stops with a message and the website keeps working. If that key is lost, make a new one, change `APP_KEY` in the workflow and in `packages/server/src/index.ts` to its fingerprint, and ask people to remove the old app before installing the new one.
+
+An installed app asks the website whether a newer app is offered, and shows **Update the app** when there is one.
+
+If Android still opens a room, viewer or auctioneer link in the browser, that page has an **Open in the app** button.
 
 ## iOS and iPadOS (16.2 or newer)
 

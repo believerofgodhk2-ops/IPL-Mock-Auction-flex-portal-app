@@ -52,16 +52,27 @@ export class Room {
   }
   /** Shared franchises can have any number of people, so those rooms have no limit. */
   private get max() { return this.auction.s.config.allowDuplicate ? undefined : SEATS }
-  /** An assigned link always leads back to the same seat, so it also works for reconnecting on another device. */
-  joinInvite(team: TeamId, v: number, name: string): SavedPerson | string {
+  /**
+   * A team's link is for one person. Whoever opens it first has the franchise, and it only leads back there from a device that already holds that seat.
+   * After the host presses New link, the next person to open it takes the seat over, and the device that had it is signed out.
+   */
+  joinInvite(team: TeamId, v: number, name: string, holds?: string): SavedPerson | string {
     const inv = this.invites[team]
     if (!inv || inv.v !== v) return 'This invitation was replaced or revoked. Ask the host for a new link.'
-    const seat = inv.person && this.person(inv.person)
-    if (seat && seat.team === team) return seat
-    if (this.taken(team, '')) return `${team} already has a player. Ask the host for another franchise.`
+    const mine = holds ? this.person(holds) : undefined
+    if (mine?.team === team) return mine
+    const now = this.auction.s.config.allowDuplicate ? undefined : this.people.find(p => p.team === team)
+    if (now && this.invites['MOVE_' + team]?.v === v && now.role !== 'host') return this.handOver(now, team, name)
+    if (now) return `${team} already has a player, ${now.name}. Each team link works for one person. To play on another device instead, ask the host for a new ${team} link.`
+    if (mine && mine.role === 'player' && this.auction.s.phase === 'lobby') { mine.team = team; mine.set = true; inv.person = mine.id; this.syncSeats(); return mine }
     const p = this.join(name, false)
     if (typeof p === 'string') return p
-    p.team = team; inv.person = p.id; this.syncSeats(); return p
+    p.team = team; p.set = true; inv.person = p.id; this.syncSeats(); return p
+  }
+  private handOver(p: SavedPerson, team: TeamId, name: string) {
+    const was = p.name, old = this.socks.get(p.id); p.version++; p.name = clean(name, 24) || p.name; this.invites[team]!.person = p.id; delete this.invites['MOVE_' + team]
+    if (old) { this.send(old, { t: 'bye', reason: `The host moved ${team} to another device, so this seat is no longer valid here.` }); this.socks.delete(p.id); old.close(4003) }
+    this.auction.audit('Room', 'Seat moved', `${team}: ${was}${was === p.name ? '' : ` to ${p.name}`}`); this.syncSeats(); return p
   }
   /** The auctioneer's link leads to one seat, so a room has one auctioneer, and opening it again moves them to that screen. */
   joinDesk(v: number, name: string): SavedPerson | string {
@@ -84,7 +95,7 @@ export class Room {
 
   info(): RoomInfo {
     const s = this.auction.s
-    return { ...this.desk(), ...(this.max && { max: this.max }), code: this.code, mode: s.config.mode, publicUrl: this.d.publicUrl, viewers: this.audience.size, ...(this.audience.polling && { more: true }), open: !!this.invites.VIEW, dataLabel: s.config.pool === 'official' ? official.meta.status : 'Custom pool', people: this.people.map(p => ({ id: p.id, name: p.name, role: p.role, team: p.team as TeamId | null, online: this.socks.has(p.id) })) }
+    return { ...this.desk(), ...(this.max && { max: this.max }), code: this.code, mode: s.config.mode, publicUrl: this.d.publicUrl, viewers: this.audience.size, ...(this.audience.polling && { more: true }), open: !!this.invites.VIEW, dataLabel: s.config.pool === 'official' ? official.meta.status : 'Custom pool', people: this.people.map(p => ({ id: p.id, name: p.name, role: p.role, team: p.team as TeamId | null, online: this.socks.has(p.id), ...(p.set && p.team && { set: true }) })) }
   }
 
   // ---- connections ----
@@ -143,6 +154,7 @@ export class Room {
         if (p.role === 'auctioneer') return reply('The auctioneer cannot take a franchise.')
         if (this.mode === 'assigned' && !host) return reply('The host assigns franchises in this room.')
         if (a.s.phase !== 'lobby') return reply('Franchises are locked once the auction starts.')
+        if (p.set && p.team && !host) return reply(`The host chose ${p.team} for you. Ask the host to change it.`)
         if (m.team && this.taken(m.team, p.id)) return reply(`${m.team} is already taken.`)
         p.team = m.team; reply(); return this.syncSeats()
       }
@@ -150,10 +162,13 @@ export class Room {
         const q = this.person(m.person)
         if (!host) return reply('Only the host can assign franchises.')
         if (!q || q.role === 'spectator') return reply('That participant cannot hold a franchise.')
-        if (m.team && this.taken(m.team, q.id)) return reply(`${m.team} is already taken.`)
-        for (const i of Object.values(this.invites)) if (i.person === q.id) { i.v++; i.person = null }
+        // The host has the last word. Before the start, giving somebody a franchise takes it from whoever picked it.
+        const had = m.team && !a.s.config.allowDuplicate ? this.people.find(x => x.team === m.team && x !== q) : undefined
+        if (had && (a.s.phase !== 'lobby' || had.role === 'host')) return reply(`${m.team} is already taken.`)
+        for (const i of Object.values(this.invites)) if (i.person === q.id || (had && i.person === had.id)) { i.v++; i.person = null }
+        if (had) { had.team = null; delete had.set; a.audit(`Host (${p.name})`, 'Seat change', `${had.name}: no franchise`) }
         if (q.role === 'auctioneer') { q.role = 'player'; a.audit(`Host (${p.name})`, 'No longer auctioneer', q.name) }
-        q.team = m.team; a.audit(`Host (${p.name})`, 'Seat change', `${q.name}: ${m.team ?? 'no franchise'}`); reply(); return this.syncSeats()
+        q.team = m.team; if (m.team && q.role !== 'host') q.set = true; else delete q.set; a.audit(`Host (${p.name})`, 'Seat change', `${q.name}: ${m.team ?? 'no franchise'}`); reply(); return this.syncSeats()
       }
       case 'auctioneer': {
         const q = this.person(m.person)
@@ -163,7 +178,7 @@ export class Room {
         // There is one auctioneer, so whoever had the part becomes a player again. Links that led to either seat stop working.
         const desk = (this.invites.DESK ??= { v: 1, person: null }), was = desk.person ? this.person(desk.person) : undefined; if (was) was.role = 'player'
         for (const i of Object.values(this.invites)) if (i.person === q.id) { i.v++; i.person = null }
-        desk.v++; desk.person = q.id; delete this.invites.DESK_OFF; q.role = 'auctioneer'; q.team = null
+        desk.v++; desk.person = q.id; delete this.invites.DESK_OFF; q.role = 'auctioneer'; q.team = null; delete q.set
         a.audit(`Host (${p.name})`, 'Auctioneer chosen', was ? `${q.name}, in place of ${was.name}` : q.name); reply(); return this.syncSeats()
       }
       case 'remove': {
@@ -178,7 +193,7 @@ export class Room {
       case 'invite': {
         if (!host) return reply('Only the host can create invitations.')
         const i = (this.invites[m.team] ??= { v: 1, person: null })
-        if (m.renew) { i.v++; i.person = null }
+        if (m.renew) { i.v++; i.person = null; if (this.people.some(x => x.team === m.team)) this.invites['MOVE_' + m.team] = { v: i.v, person: null }; else delete this.invites['MOVE_' + m.team] }
         this.savePeople()
         return reply(undefined, { url: `${this.d.publicUrl}/room/${this.code}?team=${m.team}&token=${this.d.tokens.sign({ k: 'invite', r: this.code, team: m.team, v: i.v })}` })
       }
