@@ -68,8 +68,8 @@
 .v-top .muted{color:#d6ffe8;font-size:max(14px,calc(var(--u)*3.4))}
 /* The panel takes its size from the logo, whatever the logo's shape, and the stripes repeat a whole number of times to fill it. */
 .verdict.sold .v-to{position:relative;width:100%;margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);align-items:stretch;justify-items:stretch;gap:0;background:var(--blend,none),var(--band);color:#fff;animation:band .5s .45s cubic-bezier(.2,.9,.3,1) backwards}
-.v-kit{order:-1;display:grid;place-items:center;padding:calc(var(--u)*2) 6px;background:var(--kit) center/auto calc(var(--u)*19) round;border-right:4px solid #ecbd52}
-.v-kit .crest,.v-kit img{display:block;width:auto;height:auto;max-width:min(calc(var(--logo)*1.9),100%);max-height:var(--logo);aspect-ratio:auto;object-fit:contain;filter:drop-shadow(0 0 3px #0a1244) drop-shadow(0 6px 12px #000c);animation:logo .6s .75s cubic-bezier(.2,1.5,.4,1) backwards}
+.v-kit{order:-1;display:grid;place-items:center;padding:calc(var(--u)*2) 6px;background:var(--kit) center/auto calc(var(--u)*19) round;border-right:4px solid #ffd45f}
+.v-kit .crest,.v-kit img{display:block;width:auto;height:auto;max-width:min(calc(var(--logo)*1.9),100%);max-height:var(--logo);aspect-ratio:auto;object-fit:contain;filter:drop-shadow(0 0 3px #0c197b) drop-shadow(0 6px 12px #000c);animation:logo .6s .75s cubic-bezier(.2,1.5,.4,1) backwards}
 .v-kit svg.crest{height:var(--logo);aspect-ratio:84/67}.v-kit img{height:var(--logo)}
 .verdict.sold .v-to .v-team,.verdict.sold .v-to .v-price{align-self:center;min-width:0;padding:calc(var(--u)*1.5) 12px;font-size:min(calc(var(--u)*12.5),4.7cqw);line-height:1.04;color:inherit;text-shadow:none;text-align:center;text-wrap:balance}
 .verdict.sold .v-to .v-price{white-space:nowrap;padding-inline:4px;font-size:min(calc(var(--u)*14.8),5.55cqw)}
